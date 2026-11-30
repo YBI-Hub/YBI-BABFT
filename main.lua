@@ -1,8 +1,20 @@
---[[
-    YBI HUB • Build A Boat — автофарм (GUI v3)
-    Один файл, PC + телефон. Все прежние функции (aim, ESP, troll, хуки) удалены, остались GUI и автофарм.
-    Необязательные функции исполнителя (gethui, writefile/readfile/isfile, newcclosure) проверяются заранее.
-]]
+
+-- ===== USER SETTINGS (edit here or in the menu: Settings > Icons) =====local LOGO_ASSET_ID = ""        -- your logo rbxassetid (digits only; must be an Image asset ID, not a Decal)local CUSTOM_ICON_IDS = {}      -- custom icons by name, e.g. {rocket = 123456789, settings = 987654321}local USER_FILE = "YBI_HUB_settings.json"local USER = {logo = LOGO_ASSET_ID, icons = {}}
+pcall(function()
+    if type(isfile) == "function" and type(readfile) == "function" and isfile(USER_FILE) then
+        local data = game:GetService("HttpService"):JSONDecode(readfile(USER_FILE))
+        if type(data) == "table" then
+            if type(data.logo) == "string" and data.logo ~= "" then USER.logo = data.logo end
+            if type(data.icons) == "table" then
+                for k, v in pairs(data.icons) do
+                    if type(k) == "string" and tostring(v):match("^%d+$") then USER.icons[k] = tostring(v) end
+                end
+            end
+        end
+    end
+end)
+if LOGO_ASSET_ID ~= "" then USER.logo = LOGO_ASSET_ID end
+for k, v in pairs(CUSTOM_ICON_IDS) do USER.icons[k] = tostring(v) end
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -81,6 +93,12 @@ end
 
 -- ===== тема =====
 local Themes = {
+    ["Winter"] = {
+        bg = Color3.fromRGB(13, 25, 42), bg2 = Color3.fromRGB(8, 16, 30),
+        card = Color3.fromRGB(21, 40, 64), card2 = Color3.fromRGB(32, 56, 86), off = Color3.fromRGB(64, 92, 124),
+        accent = Color3.fromRGB(110, 200, 255), accent2 = Color3.fromRGB(165, 225, 255), accent3 = Color3.fromRGB(232, 247, 255),
+        text = Color3.fromRGB(240, 249, 255), muted = Color3.fromRGB(132, 160, 190), tag = "❄ WINTER",
+    },
     ["Ember"] = {
         bg = Color3.fromRGB(27, 27, 30), bg2 = Color3.fromRGB(17, 17, 19),
         card = Color3.fromRGB(38, 38, 42), card2 = Color3.fromRGB(50, 50, 56), off = Color3.fromRGB(78, 78, 86),
@@ -118,8 +136,8 @@ local Themes = {
         text = Color3.fromRGB(240, 255, 250), muted = Color3.fromRGB(140, 180, 172), tag = "❀ MINT CREAM",
     },
 }
-local ThemeOrder = {"Ember", "Oxide Blue", "Sakura Night", "Pitch Frost", "Shadow Crimson", "Mint Cream"}
-local T = Themes["Ember"]
+local ThemeOrder = {"Winter", "Ember", "Oxide Blue", "Sakura Night", "Pitch Frost", "Shadow Crimson", "Mint Cream"}
+local T = Themes["Winter"]
 local themeFns = {}
 local function reg(fn) fn() themeFns[#themeFns + 1] = fn end
 local function accentSeq()
@@ -157,14 +175,14 @@ local CARD_H = IS_TOUCH and 48 or 44
 
 
 -- ===== UI в стиле Oxide: сайдбар-профиль, шапка с под-вкладками, панели строк, нижний док =====
-local WIN_W = IS_TOUCH and 600 or 780
-local WIN_H = IS_TOUCH and 336 or 460
+local WIN_W = IS_TOUCH and 620 or 800
+local WIN_H = IS_TOUCH and 350 or 470
 local LIM = {minW = 480, minH = 290, maxW = 980, maxH = 700}
 local userScale, animating = 1, false
 local Anim = {full = true}
 local UI = {compact = IS_TOUCH, columns = IS_TOUCH and 1 or 2}
 
--- ===== иконки Lucide по rbxassetid (ID взяты из Fluent/src/Icons.lua; один ассет = одна иконка) =====
+-- ===== иконки: Lucide по rbxassetid (ID из Fluent/src/Icons.lua), запасные символы, свои ID =====
 local ICON_IDS = {
     home = 10723407389, crosshair = 10709818534, target = 10734977012, eye = 10723346959, eyeoff = 10723346871, settings = 10734950309,
     user = 10747373176, users = 10747373426, shield = 10734951847, skull = 10734962068, swords = 10734975692, sword = 10734975486,
@@ -176,46 +194,102 @@ local ICON_IDS = {
     crown = 10709818626, wand = 10747376565, mouse = 10734898592, cpu = 10709813383, focus = 10723377537, trending = 10747363465,
     person = 10734920149, brick = 10747361919, pin = 10734922324, dices = 10723343321, arrowdown = 10709767827, arrowright = 10709768347,
     keyboard = 10723416765, info = 10723415903, bell = 10709775704, monitor = 10734896881, phone = 10734963940, tag = 10734976528,
-    eye2 = 10723346959, toggle = 10734985040, trash = 10747362393, save = 10734941499, zap = 10723345749, maximize = 10734886496,
+    toggle = 10734985040, trash = 10747362393, save = 10734941499, zap = 10723345749, maximize = 10734886496, image = 10723415040,
 }
 local ICON_FALLBACK = {
-    home = "🏠", crosshair = "🎯", target = "🎯", eye = "👁", eyeoff = "🙈", settings = "⚙", user = "👤", users = "👥", shield = "🛡",
-    skull = "💀", swords = "⚔", sword = "🗡", sliders = "🎚", snowflake = "❄", palette = "🎨", gauge = "⏱", wrench = "🔧", grab = "✋",
-    activity = "📈", ghost = "👻", tornado = "🌪", bomb = "💥", terminal = "⌨", bug = "🐞", search = "🔎", scan = "🔍", move = "✥",
-    pointer = "🖱", power = "⏻", timer = "⏱", rocket = "🚀", wifi = "📶", ruler = "📏", lock = "🔒", check = "✔", close = "✕",
-    refresh = "↻", hand = "✋", flame = "🔥", layers = "☰", dashboard = "▦", locate = "◎", crown = "👑", wand = "✦", mouse = "🖱",
-    cpu = "⚙", focus = "◎", trending = "📈", person = "🏃", brick = "🧱", pin = "📌", dices = "🎲", arrowdown = "⬇", arrowright = "➡",
-    keyboard = "⌨", info = "ℹ", bell = "🔔", monitor = "🖥", phone = "📱", tag = "🏷", eye2 = "👁", toggle = "◐", trash = "🗑", save = "💾",
-    zap = "⚡", maximize = "⛶",
+    home = "⌂", crosshair = "⌖", target = "◎", eye = "◉", eyeoff = "◌", settings = "⚙", user = "☺", users = "☻", shield = "⛨",
+    skull = "☠", swords = "⚔", sword = "†", sliders = "☰", snowflake = "❄", palette = "✎", gauge = "◔", wrench = "⚒", grab = "✋",
+    activity = "∿", ghost = "◍", tornado = "@", bomb = "✹", terminal = ">_", bug = "✱", search = "⌕", scan = "▣", move = "✥",
+    pointer = "➤", power = "⏻", timer = "◷", rocket = "➶", wifi = "≋", ruler = "↔", lock = "⚿", check = "✔", close = "✕",
+    refresh = "↻", hand = "✋", flame = "♨", layers = "≡", dashboard = "▦", locate = "◎", crown = "♛", wand = "✦", mouse = "◗",
+    cpu = "▤", focus = "◉", trending = "↗", person = "☃", brick = "▥", pin = "⚑", dices = "⚀", arrowdown = "↓", arrowright = "→",
+    keyboard = "⌨", info = "ℹ", bell = "♪", monitor = "▭", phone = "▯", tag = "⚐", toggle = "◐", trash = "✖", save = "▼",
+    zap = "ϟ", maximize = "⛶", image = "▨",
 }
-local iconImages = {}
--- возвращает ImageLabel; если ассет не загрузился за ~4 с, показывает эмодзи-запасной вариант
+local ICON_DEFAULT = {}
+for k, v in pairs(ICON_IDS) do ICON_DEFAULT[k] = v end
+local Icons = {mode = "Assets"}
+local iconReg = {}
+local function digitsOf(v) return tostring(v or ""):match("%d+") end
+local function assetUrl(v) local d = digitsOf(v) return d and ("rbxassetid://" .. d) or nil end
+for k, v in pairs(USER.icons) do if ICON_FALLBACK[k] and digitsOf(v) then ICON_IDS[k] = digitsOf(v) end end
+
+local function applyIcon(e)
+    local url = ICON_IDS[e.name] and assetUrl(ICON_IDS[e.name])
+    local useImage = (Icons.mode == "Assets") and url ~= nil and not e.failed
+    e.img.Image = useImage and url or ""
+    e.fb.Visible = not useImage
+    e.fb.Text = ICON_FALLBACK[e.name] or "•"
+end
+local function watchLoad(e)
+    e.token = (e.token or 0) + 1
+    local tok = e.token
+    task.spawn(function()
+        local t0 = os.clock()
+        while e.img.Parent and e.token == tok and e.img.Image ~= "" and not e.img.IsLoaded and os.clock() - t0 < 4 do task.wait(0.25) end
+        if e.img.Parent and e.token == tok and e.img.Image ~= "" and not e.img.IsLoaded then
+            e.failed = true
+            applyIcon(e)
+        end
+    end)
+end
+-- ImageLabel с запасным символом: если ассет не загрузился за ~4 с или включён режим «Symbols», показывается глиф
 local function makeIcon(parent, name, px, props)
-    local id = ICON_IDS[name]
-    local p = {BackgroundTransparency = 1, Size = UDim2.fromOffset(px, px), Image = id and ("rbxassetid://" .. id) or "", ImageColor3 = Color3.new(1, 1, 1),
-        ScaleType = Enum.ScaleType.Fit}
+    local p = {BackgroundTransparency = 1, Size = UDim2.fromOffset(px, px), Image = "", ImageColor3 = Color3.new(1, 1, 1), ScaleType = Enum.ScaleType.Fit}
     if props then for k, v in pairs(props) do p[k] = v end end
     local img = new("ImageLabel", p, parent)
     local fb = new("TextLabel", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
-        Text = ICON_FALLBACK[name] or "•", TextSize = math.max(10, math.floor(px * 0.8)), Visible = false, ZIndex = (p.ZIndex or 1)}, img)
-    iconImages[#iconImages + 1] = img
-    task.spawn(function()
-        local t0 = os.clock()
-        while img.Parent and not img.IsLoaded and os.clock() - t0 < 4 do task.wait(0.25) end
-        if img.Parent and not img.IsLoaded then
-            fb.Visible = true
-            fb.TextColor3 = img.ImageColor3
-        end
-    end)
+        Text = "", Font = Enum.Font.GothamBold, TextSize = math.max(10, math.floor(px * 0.85)), Visible = false, ZIndex = (p.ZIndex or 1), TextColor3 = img.ImageColor3}, img)
+    img:GetPropertyChangedSignal("ImageColor3"):Connect(function() fb.TextColor3 = img.ImageColor3 end)
+    img:GetPropertyChangedSignal("ImageTransparency"):Connect(function() fb.TextTransparency = img.ImageTransparency end)
+    local e = {img = img, fb = fb, name = name}
+    iconReg[#iconReg + 1] = e
+    applyIcon(e)
+    watchLoad(e)
     return img
 end
-local function setIcon(img, name)
-    local id = ICON_IDS[name]
-    img.Image = id and ("rbxassetid://" .. id) or ""
-    local fb = img:FindFirstChildWhichIsA("TextLabel")
-    if fb then fb.Text = ICON_FALLBACK[name] or "•" end
+
+function UI.setIconMode(mode)
+    Icons.mode = mode
+    for _, e in ipairs(iconReg) do
+        e.failed = false
+        applyIcon(e)
+        if mode == "Assets" then watchLoad(e) end
+    end
 end
-task.spawn(function() pcall(function() game:GetService("ContentProvider"):PreloadAsync(iconImages) end) end)
+-- заменить иконку по имени на свой rbxassetid (digits=nil → вернуть стандартную)
+function UI.overrideIcon(name, idText)
+    if not ICON_FALLBACK[name] then return false, "Unknown icon name" end
+    local d = digitsOf(idText)
+    if d then ICON_IDS[name] = d USER.icons[name] = d
+    else ICON_IDS[name] = ICON_DEFAULT[name] USER.icons[name] = nil end
+    for _, e in ipairs(iconReg) do
+        if e.name == name then
+            e.failed = false
+            applyIcon(e)
+            if Icons.mode == "Assets" then watchLoad(e) end
+        end
+    end
+    return true
+end
+function UI.iconNames()
+    local list = {}
+    for k in pairs(ICON_FALLBACK) do list[#list + 1] = k end
+    table.sort(list)
+    return list
+end
+function UI.saveSettings()
+    if type(writefile) ~= "function" then return false end
+    local ok = pcall(function()
+        writefile(USER_FILE, game:GetService("HttpService"):JSONEncode({logo = USER.logo or "", icons = USER.icons}))
+    end)
+    return ok
+end
+
+function UI.resetIcons()
+    for name in pairs(USER.icons) do UI.overrideIcon(name, nil) end
+    USER.icons = {}
+end
 
 local main = new("Frame", {Name = "Main", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
     Size = UDim2.fromOffset(WIN_W, WIN_H), BorderSizePixel = 0, ClipsDescendants = true, ZIndex = 2}, gui)
@@ -237,6 +311,16 @@ do
     reg(function() borderGrad.Color = accentSeq() end)
 end
 
+do
+    local frost = new("Frame", {Size = UDim2.new(1, 0, 0, 70), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 3, Active = false}, main)
+    corner(frost, 18)
+    local frostGrad = new("UIGradient", {Rotation = 90}, frost)
+    reg(function()
+        frostGrad.Color = ColorSequence.new(T.accent3, T.accent)
+        frostGrad.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.86), NumberSequenceKeypoint.new(1, 1)})
+    end)
+end
+
 local function autoScale()
     local cam = Workspace.CurrentCamera
     local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
@@ -249,18 +333,97 @@ local function refreshScale()
 end
 refreshScale()
 
--- лепестки (мало, 15 Гц, можно отключить)
-local petals = {}
-local petalsOn = not IS_TOUCH
-do
-    local layer = new("Frame", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 3, Active = false}, main)
-    for i = 1, 12 do
-        local f = new("TextLabel", {Size = UDim2.fromOffset(12, 12), BackgroundTransparency = 1, Text = (i % 3 == 0) and "❀" or "·",
-            TextSize = (i % 3 == 0) and 11 or 16, TextTransparency = 0.6, ZIndex = 3, Visible = petalsOn}, layer)
-        reg(function() f.TextColor3 = (i % 2 == 0) and T.accent or T.accent2 end)
-        petals[i] = {f = f, x = (i * 0.0713) % 1, y = (i * 0.137) % 1, sp = 0.02 + (i % 4) * 0.01, ph = i * 1.3, amp = 0.012 + (i % 3) * 0.006}
+-- ===== снег: фоновые слои + всплески при переключении вкладок =====
+local Snow = {on = true, layers = {}, density = 1, burstOn = true}
+local function newFlake(parent, size, z, transp)
+    return new("ImageLabel", {AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Size = UDim2.fromOffset(size, size), Image = assetUrl(ICON_IDS.snowflake) or "",
+        ImageColor3 = Color3.new(1, 1, 1), ImageTransparency = transp, ZIndex = z, Active = false}, parent)
+end
+function Snow.layer(parent, count, z, minS, maxS, minT, maxT, speedMul)
+    local holder = new("Frame", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = z, Active = false, ClipsDescendants = true}, parent)
+    local L = {holder = holder, flakes = {}, mul = speedMul or 1}
+    for i = 1, count do
+        local s = minS + (maxS - minS) * ((i * 37 % 100) / 100)
+        local t = minT + (maxT - minT) * ((i * 53 % 100) / 100)
+        local f = newFlake(holder, s, z, t)
+        reg(function() f.ImageColor3 = (i % 3 == 0) and T.accent2 or Color3.new(1, 1, 1) end)
+        L.flakes[i] = {f = f, x = (i * 0.618034) % 1, y = (i * 0.381966) % 1, sp = 0.03 + ((i * 29 % 100) / 100) * 0.05, sway = 0.01 + ((i * 17 % 100) / 100) * 0.02,
+            ph = i * 1.7, rot = (i * 71) % 360, rs = (((i * 13) % 100) - 50) * 0.6}
+        f.Position = UDim2.fromScale(L.flakes[i].x, L.flakes[i].y)
+    end
+    Snow.layers[#Snow.layers + 1] = L
+    return L
+end
+function Snow.step(dt, t)
+    if not Snow.on then return end
+    for _, L in ipairs(Snow.layers) do
+        local n = math.floor(#L.flakes * Snow.density + 0.5)
+        for i = 1, n do
+            local p = L.flakes[i]
+            p.y += p.sp * L.mul * dt
+            if p.y > 1.06 then p.y = -0.06 p.x = math.random() end
+            p.rot += p.rs * dt
+            p.f.Position = UDim2.fromScale(p.x + math.sin(t * 1.1 + p.ph) * p.sway, p.y)
+            p.f.Rotation = p.rot
+        end
     end
 end
+function Snow.setDensity(mult)
+    Snow.density = mult
+    for _, L in ipairs(Snow.layers) do
+        local n = math.floor(#L.flakes * mult + 0.5)
+        for i, p in ipairs(L.flakes) do p.f.Visible = i <= n end
+    end
+end
+function Snow.setEnabled(on)
+    Snow.on = on
+    for _, L in ipairs(Snow.layers) do L.holder.Visible = on end
+end
+
+-- пул снежинок для всплесков (твины, без покадрового Lua)
+local burst = {pool = {}, tok = {}, idx = 0}
+for i = 1, 30 do
+    local f = newFlake(main, 10, 29, 0.05)
+    f.Visible = false
+    reg(function() f.ImageColor3 = (i % 2 == 0) and T.accent2 or Color3.new(1, 1, 1) end)
+    burst.pool[i] = f
+    burst.tok[f] = 0
+end
+function UI.snowBurst(ox, oy, n, spread)
+    if not (Anim.full and Snow.burstOn) then return end
+    n = n or 12
+    spread = spread or 160
+    for _ = 1, n do
+        burst.idx = burst.idx % #burst.pool + 1
+        local f = burst.pool[burst.idx]
+        burst.tok[f] += 1
+        local tok = burst.tok[f]
+        local s = math.random(7, 16)
+        local rot0 = math.random(0, 359)
+        f.Size = UDim2.fromOffset(s, s)
+        f.Position = UDim2.fromOffset(ox, oy)
+        f.Rotation = rot0
+        f.ImageTransparency = 0.05
+        f.Visible = true
+        local dur = 0.55 + math.random() * 0.6
+        TweenService:Create(f, TweenInfo.new(dur, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+            Position = UDim2.fromOffset(ox + math.random(20, spread), oy + math.random(-70, 90)),
+            Rotation = rot0 + math.random(-220, 220), ImageTransparency = 1,
+        }):Play()
+        task.delay(dur + 0.05, function()
+            if burst.tok[f] == tok then f.Visible = false end
+        end)
+    end
+end
+local function localCenter(obj)
+    local sc = math.max(uiScale.Scale, 0.1)
+    local c = (obj.AbsolutePosition - main.AbsolutePosition + obj.AbsoluteSize * 0.5) / sc
+    return c.X, c.Y
+end
+
+-- фоновый снег окна: дальний (мелкий) и ближний (крупный, едва заметный)
+Snow.layer(main, IS_TOUCH and 10 or 18, 3, 5, 11, 0.55, 0.85, 1.0)
+Snow.layer(main, IS_TOUCH and 3 or 6, 28, 10, 18, 0.86, 0.94, 1.5)
 
 -- плавное появление строк: исходные прозрачности кешируются один раз
 local origT = setmetatable({}, {__mode = "k"})
@@ -314,44 +477,109 @@ local function playEntrance(page)
 end
 
 do
-    local RAIL_W, HEAD_H, RAIL_STEP = 56, 84, 44
-    local cx = RAIL_W + 10
+    local SB_FULL, SB_COMPACT = 176, 58
+    local OP, GAP = 12, 12            -- внешний отступ окна и зазор между блоками
+    local ITEM_H, ITEM_GAP = 42, 6
+    local HEAD_H, GRIP_H = 86, 14     -- высота шапки (поиск + под-вкладки) и нижнее поле под ручку ресайза
+    local expanded = true
+    local sbW = SB_FULL
+    local cx = OP + sbW + GAP
     local rowTexts = setmetatable({}, {__mode = "k"})
     local allPages = {}
     local searchQuery = ""
+    local cats, catOrder, activeCat = {}, {}, nil
+    local expandedOnly = {}
 
-    -- ---------- левая рейка с иконками ----------
-    local rail = new("Frame", {Name = "Rail", Position = UDim2.fromOffset(10, 10), Size = UDim2.new(0, RAIL_W, 1, -20), BorderSizePixel = 0, ZIndex = 4}, main)
-    corner(rail, 14)
-    strokeOf(rail, 1, 0.92)
-    reg(function() rail.BackgroundColor3 = T.bg2:Lerp(Color3.new(0, 0, 0), 0.25) end)
+    -- ---------- боковая панель ----------
+    local sidebar = new("Frame", {Name = "Sidebar", Position = UDim2.fromOffset(OP, OP), Size = UDim2.new(0, sbW, 1, -2 * OP), BorderSizePixel = 0,
+        ClipsDescendants = true, ZIndex = 4}, main)
+    corner(sidebar, 16)
+    local sbGrad = new("UIGradient", {Rotation = 90}, sidebar)
+    reg(function()
+        sidebar.BackgroundColor3 = Color3.new(1, 1, 1)
+        sbGrad.Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, T.bg2:Lerp(T.accent, 0.14)),
+            ColorSequenceKeypoint.new(0.55, T.bg2:Lerp(Color3.new(0, 0, 0), 0.12)),
+            ColorSequenceKeypoint.new(1, T.bg2:Lerp(T.accent2, 0.07)),
+        })
+    end)
+    local sbStroke = strokeOf(sidebar, 1.2, 0.65)
+    local sbStrokeGrad = new("UIGradient", {Rotation = 90}, sbStroke)
+    reg(function() sbStrokeGrad.Color = accentSeq() end)
 
-    local logo = new("TextLabel", {Position = UDim2.fromOffset(10, 10), Size = UDim2.fromOffset(36, 36), Text = "", BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 6}, rail)
-    corner(logo, 11)
-    local logoGrad = new("UIGradient", {Rotation = 45}, logo)
+    local glow = new("Frame", {Size = UDim2.new(1, 0, 0, 120), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 4}, sidebar)
+    corner(glow, 16)
+    local glowGrad = new("UIGradient", {Rotation = 90}, glow)
+    reg(function()
+        glowGrad.Color = ColorSequence.new(T.accent3, T.accent)
+        glowGrad.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.8), NumberSequenceKeypoint.new(1, 1)})
+    end)
+    Snow.layer(sidebar, IS_TOUCH and 4 or 7, 5, 5, 11, 0.5, 0.82, 1.0)
+
+    local logoBox = new("Frame", {Position = UDim2.fromOffset(12, 14), Size = UDim2.fromOffset(40, 40), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 7}, sidebar)
+    corner(logoBox, 12)
+    local logoGrad = new("UIGradient", {Rotation = 45}, logoBox)
     reg(function() logoGrad.Color = ColorSequence.new(T.accent, T.accent2) end)
-    makeIcon(logo, "snowflake", 20, {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 7})
+    strokeOf(logoBox, 1, 0.55)
+    local logoIcon = makeIcon(logoBox, "snowflake", 22, {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 8})
+    local logoImg = new("ImageLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = "", ScaleType = Enum.ScaleType.Crop, Visible = false, ZIndex = 9}, logoBox)
+    corner(logoImg, 12)
 
-    local railList = new("Frame", {Position = UDim2.fromOffset(0, 60), Size = UDim2.new(1, 0, 1, -122), BackgroundTransparency = 1, ZIndex = 5}, rail)
-    local railInd = new("Frame", {Position = UDim2.fromOffset(6, 2), Size = UDim2.new(1, -12, 0, 40), BorderSizePixel = 0, Visible = false, ZIndex = 5}, railList)
+    local titleLbl = new("TextLabel", {Position = UDim2.fromOffset(62, 16), Size = UDim2.new(1, -100, 0, 18), BackgroundTransparency = 1, Text = "YBI HUB",
+        Font = Enum.Font.GothamBlack, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7}, sidebar)
+    local subLbl = new("TextLabel", {Position = UDim2.fromOffset(62, 35), Size = UDim2.new(1, -100, 0, 14), BackgroundTransparency = 1, Text = "BUILD A BOAT • WINTER",
+        Font = Enum.Font.GothamBold, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 7}, sidebar)
+    reg(function() titleLbl.TextColor3 = T.text subLbl.TextColor3 = T.accent2 end)
+
+    local div = new("Frame", {Position = UDim2.fromOffset(14, 68), Size = UDim2.new(1, -28, 0, 1), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 6}, sidebar)
+    local divGrad = new("UIGradient", {}, div)
+    reg(function()
+        divGrad.Color = ColorSequence.new(T.accent2, T.accent3)
+        divGrad.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.35), NumberSequenceKeypoint.new(1, 1)})
+    end)
+    local caption = new("TextLabel", {Position = UDim2.fromOffset(18, 76), Size = UDim2.fromOffset(120, 14), BackgroundTransparency = 1, Text = "MENU",
+        Font = Enum.Font.GothamBlack, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7}, sidebar)
+    reg(function() caption.TextColor3 = T.muted end)
+    expandedOnly[#expandedOnly + 1] = titleLbl
+    expandedOnly[#expandedOnly + 1] = subLbl
+    expandedOnly[#expandedOnly + 1] = caption
+
+    local itemsHolder = new("Frame", {Position = UDim2.fromOffset(0, 98), Size = UDim2.new(1, 0, 0, 240), BackgroundTransparency = 1, ZIndex = 6}, sidebar)
+    local railInd = new("Frame", {Position = UDim2.fromOffset(8, 0), Size = UDim2.new(1, -16, 0, ITEM_H), BorderSizePixel = 0, Visible = false, ZIndex = 6}, itemsHolder)
     corner(railInd, 12)
     local railIndGrad = new("UIGradient", {}, railInd)
+    local railIndStroke = strokeOf(railInd, 1, 0.6)
     reg(function()
         railInd.BackgroundColor3 = Color3.new(1, 1, 1)
         railIndGrad.Color = ColorSequence.new(T.accent, T.accent2)
-        railIndGrad.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.72), NumberSequenceKeypoint.new(1, 0.86)})
+        railIndGrad.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.7), NumberSequenceKeypoint.new(1, 0.86)})
+        railIndStroke.Color = T.accent
     end)
-    local railBar = new("Frame", {AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromOffset(3, 20), BorderSizePixel = 0, ZIndex = 6}, railInd)
+    local railBar = new("Frame", {AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromOffset(3, 22), BorderSizePixel = 0, ZIndex = 7}, railInd)
     corner(railBar, 2)
-    reg(function() railBar.BackgroundColor3 = T.accent end)
+    reg(function() railBar.BackgroundColor3 = T.accent3 end)
 
-    local avatar = new("ImageLabel", {AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -12), Size = UDim2.fromOffset(32, 32),
-        BackgroundColor3 = Color3.new(1, 1, 1), Image = "", ZIndex = 6}, rail)
-    corner(avatar, 16)
-    strokeOf(avatar, 1.5, 0.3)
+    local chev = new("TextButton", {AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 23), Size = UDim2.fromOffset(22, 22), Text = "‹", Font = Enum.Font.GothamBold,
+        TextSize = 16, BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.9, AutoButtonColor = false, ZIndex = 9}, sidebar)
+    corner(chev, 11)
+    reg(function() chev.TextColor3 = T.text end)
+
+    -- профиль внизу панели
+    local profile = new("Frame", {AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 8, 1, -10), Size = UDim2.new(1, -16, 0, 52), BackgroundColor3 = Color3.new(1, 1, 1),
+        BackgroundTransparency = 0.88, BorderSizePixel = 0, ZIndex = 6}, sidebar)
+    corner(profile, 14)
+    strokeOf(profile, 1, 0.88)
+    local avatar = new("ImageLabel", {Position = UDim2.fromOffset(9, 9), Size = UDim2.fromOffset(34, 34), BackgroundColor3 = Color3.new(1, 1, 1), Image = "", ZIndex = 7}, profile)
+    corner(avatar, 17)
+    strokeOf(avatar, 1.5, 0.35)
     reg(function() avatar.BackgroundColor3 = T.card2 end)
-    local nameLbl = new("TextLabel", {Visible = false, Text = player.DisplayName, Size = UDim2.fromOffset(1, 1), BackgroundTransparency = 1}, avatar)
-    local userLbl = new("TextLabel", {Visible = false, Text = "@" .. player.Name, Size = UDim2.fromOffset(1, 1), BackgroundTransparency = 1}, avatar)
+    local nameLbl = new("TextLabel", {Position = UDim2.fromOffset(52, 9), Size = UDim2.new(1, -58, 0, 17), BackgroundTransparency = 1, Text = player.DisplayName,
+        Font = Enum.Font.GothamBold, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 7}, profile)
+    local userLbl = new("TextLabel", {Position = UDim2.fromOffset(52, 26), Size = UDim2.new(1, -58, 0, 14), BackgroundTransparency = 1, Text = "@" .. player.Name,
+        Font = Enum.Font.GothamMedium, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 7}, profile)
+    reg(function() nameLbl.TextColor3 = T.text userLbl.TextColor3 = T.muted end)
+    expandedOnly[#expandedOnly + 1] = nameLbl
+    expandedOnly[#expandedOnly + 1] = userLbl
     local nickHidden, avatarUrl = false, ""
     task.spawn(function()
         local ok, url = pcall(function()
@@ -362,6 +590,7 @@ do
             if not nickHidden then avatar.Image = url end
         end
     end)
+    function UI.isNickHidden() return nickHidden end
     function UI.setNickHidden(h)
         nickHidden = h
         nameLbl.Text = h and "Hidden" or player.DisplayName
@@ -369,7 +598,30 @@ do
         avatar.Image = h and "" or avatarUrl
     end
 
-    -- подсказка к иконке рейки
+    -- логотип: свободный rbxassetid
+    local logoTok = 0
+    function UI.setLogo(idText)
+        local d = digitsOf(idText)
+        logoTok += 1
+        local tok = logoTok
+        if not d then
+            logoImg.Visible, logoImg.Image, logoIcon.Visible = false, "", true
+            return true
+        end
+        logoImg.Image = "rbxassetid://" .. d
+        logoImg.Visible, logoIcon.Visible = true, false
+        task.spawn(function()
+            local t0 = os.clock()
+            while logoTok == tok and logoImg.Parent and not logoImg.IsLoaded and os.clock() - t0 < 6 do task.wait(0.25) end
+            if logoTok == tok and logoImg.Parent and not logoImg.IsLoaded then
+                logoImg.Visible, logoImg.Image, logoIcon.Visible = false, "", true
+                UI.toast("Logo failed to load: use the ID of an Image asset available to your account")
+            end
+        end)
+        return true
+    end
+
+    -- подсказка к иконке (только в узком режиме)
     local tip = new("TextLabel", {Size = UDim2.fromOffset(0, 24), AutomaticSize = Enum.AutomaticSize.X, Visible = false, Font = Enum.Font.GothamSemibold, TextSize = 11, ZIndex = 60}, main)
     new("UIPadding", {PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10)}, tip)
     corner(tip, 8)
@@ -377,43 +629,56 @@ do
     reg(function() tip.BackgroundColor3 = T.card2 tip.TextColor3 = T.text end)
 
     -- ---------- контент: поиск, под-вкладки, страницы ----------
-    local content = new("Frame", {Name = "Content", Position = UDim2.fromOffset(cx, 0), Size = UDim2.new(1, -cx - 6, 1, 0),
+    local content = new("Frame", {Name = "Content", Position = UDim2.fromOffset(cx, 0), Size = UDim2.new(1, -cx - OP, 1, 0),
         BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 4}, main)
-    local dragZone = new("Frame", {Size = UDim2.new(1, -60, 0, 48), BackgroundTransparency = 1, ZIndex = 3}, content)
+    local dragZone = new("Frame", {Size = UDim2.new(1, -60, 0, 52), BackgroundTransparency = 1, ZIndex = 3}, content)
 
-    local searchBox = new("TextBox", {Position = UDim2.fromOffset(4, 10), Size = UDim2.new(0, IS_TOUCH and 190 or 250, 0, 28), Text = "", PlaceholderText = "Поиск в этой вкладке…",
+    local searchBox = new("TextBox", {Position = UDim2.fromOffset(0, OP), Size = UDim2.new(0, IS_TOUCH and 200 or 260, 0, 30), Text = "", PlaceholderText = "Search this tab…",
         ClearTextOnFocus = false, Font = Enum.Font.GothamMedium, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 8}, content)
-    new("UIPadding", {PaddingLeft = UDim.new(0, 30), PaddingRight = UDim.new(0, 8)}, searchBox)
-    corner(searchBox, 9)
-    local searchStroke = strokeOf(searchBox, 1, 0.9)
-    local searchIcon = makeIcon(searchBox, "search", 14, {Position = UDim2.fromOffset(-22, 7), ZIndex = 9})
+    new("UIPadding", {PaddingLeft = UDim.new(0, 32), PaddingRight = UDim.new(0, 10)}, searchBox)
+    corner(searchBox, 10)
+    local searchStroke = strokeOf(searchBox, 1, 0.88)
+    local searchIcon = makeIcon(searchBox, "search", 14, {Position = UDim2.fromOffset(-23, 8), ZIndex = 9})
     reg(function()
         searchBox.BackgroundColor3 = T.card searchBox.TextColor3 = T.text searchBox.PlaceholderColor3 = T.muted
         searchIcon.ImageColor3 = T.muted searchStroke.Color = Color3.new(1, 1, 1)
     end)
-    searchBox.Focused:Connect(function() tw(searchStroke, 0.15, {Transparency = 0.3, Color = T.accent}) end)
-    searchBox.FocusLost:Connect(function() tw(searchStroke, 0.15, {Transparency = 0.9, Color = Color3.new(1, 1, 1)}) end)
+    searchBox.Focused:Connect(function() tw(searchStroke, 0.15, {Transparency = 0.25, Color = T.accent}) end)
+    searchBox.FocusLost:Connect(function() tw(searchStroke, 0.15, {Transparency = 0.88, Color = Color3.new(1, 1, 1)}) end)
 
-    local subBar = new("Frame", {Position = UDim2.fromOffset(0, 46), Size = UDim2.new(1, -8, 0, 30), BackgroundTransparency = 1, ZIndex = 5}, content)
-    local pagesHolder = new("Frame", {Position = UDim2.fromOffset(0, HEAD_H), Size = UDim2.new(1, 0, 1, -HEAD_H), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 4}, content)
+    local subBar = new("Frame", {Position = UDim2.fromOffset(0, 50), Size = UDim2.new(1, 0, 0, 28), BackgroundTransparency = 1, ZIndex = 5}, content)
+    local pagesHolder = new("Frame", {Position = UDim2.fromOffset(0, HEAD_H), Size = UDim2.new(1, 0, 1, -HEAD_H - GRIP_H), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 4}, content)
 
     -- кнопки окна
     local function dot(color, rightOff, glyph)
-        local b = new("TextButton", {AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, rightOff, 0, 11), Size = UDim2.fromOffset(13, 13), BackgroundColor3 = color,
+        local b = new("TextButton", {AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, rightOff, 0, 16), Size = UDim2.fromOffset(13, 13), BackgroundColor3 = color,
             Text = "", Font = Enum.Font.GothamBlack, TextSize = 9, TextColor3 = Color3.fromRGB(40, 20, 20), AutoButtonColor = false, ZIndex = 30}, main)
         corner(b, 7)
         b.MouseEnter:Connect(function() b.Text = glyph end)
         b.MouseLeave:Connect(function() b.Text = "" end)
         return b
     end
-    UI.dotClose = dot(Color3.fromRGB(255, 96, 92), -12, "✕")
-    UI.dotMin = dot(Color3.fromRGB(255, 189, 68), -32, "–")
-    UI.header, UI.sidebar = dragZone, rail
+    UI.dotClose = dot(Color3.fromRGB(255, 96, 92), -OP - 2, "✕")
+    UI.dotMin = dot(Color3.fromRGB(255, 189, 68), -OP - 22, "–")
+    UI.header, UI.sidebar = dragZone, sidebar
 
-    local resizeBtn = new("TextButton", {AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -3, 1, -3), Size = UDim2.fromOffset(22, 22), BackgroundTransparency = 1,
-        Text = "◢", TextSize = 12, Font = Enum.Font.GothamBold, AutoButtonColor = false, ZIndex = 30}, main)
-    reg(function() resizeBtn.TextColor3 = T.muted end)
-    UI.resizeBtn = resizeBtn
+    -- ручка ресайза: три точки по диагонали в нижнем поле окна (не поверх контента)
+    local grip = new("TextButton", {AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -8, 1, -4), Size = UDim2.fromOffset(24, 24), BackgroundTransparency = 1,
+        Text = "", AutoButtonColor = false, ZIndex = 30}, main)
+    for i = 1, 3 do
+        local gd = new("Frame", {AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -4 - (3 - i) * 5, 1, -4 - (i - 1) * 0), Size = UDim2.fromOffset(2, 2), BorderSizePixel = 0, ZIndex = 31}, grip)
+        corner(gd, 1)
+        reg(function() gd.BackgroundColor3 = T.muted end)
+    end
+    for i = 1, 2 do
+        local gd = new("Frame", {AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -4 - (2 - i) * 5, 1, -9), Size = UDim2.fromOffset(2, 2), BorderSizePixel = 0, ZIndex = 31}, grip)
+        corner(gd, 1)
+        reg(function() gd.BackgroundColor3 = T.muted end)
+    end
+    local gd1 = new("Frame", {AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -4, 1, -14), Size = UDim2.fromOffset(2, 2), BorderSizePixel = 0, ZIndex = 31}, grip)
+    corner(gd1, 1)
+    reg(function() gd1.BackgroundColor3 = T.muted end)
+    UI.resizeBtn = grip
 
     -- ---------- тост ----------
     local toastF = new("Frame", {AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 0), Size = UDim2.fromOffset(0, 32), AutomaticSize = Enum.AutomaticSize.X,
@@ -431,7 +696,7 @@ do
         toastLbl.Text = msg
         toastF.Visible = true
         toastF.Position = UDim2.new(0.5, 0, 1, 10)
-        TweenService:Create(toastF, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Position = UDim2.new(0.5, 0, 1, -14), BackgroundTransparency = 0.05}):Play()
+        TweenService:Create(toastF, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Position = UDim2.new(0.5, 0, 1, -GRIP_H - 6), BackgroundTransparency = 0.05}):Play()
         TweenService:Create(toastLbl, TweenInfo.new(0.2), {TextTransparency = 0}):Play()
         TweenService:Create(toastStroke, TweenInfo.new(0.2), {Transparency = 0.35}):Play()
         task.delay(2.6, function()
@@ -443,7 +708,7 @@ do
         end)
     end
 
-    -- ---------- статус-пилюля внизу экрана (FPS | ping | режим) ----------
+    -- ---------- статус-пилюля внизу экрана ----------
     local statusPill = new("Frame", {AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.fromOffset(0, 26), AutomaticSize = Enum.AutomaticSize.X,
         BorderSizePixel = 0, ZIndex = 25}, gui)
     new("UIPadding", {PaddingLeft = UDim.new(0, 24), PaddingRight = UDim.new(0, 12)}, statusPill)
@@ -461,8 +726,7 @@ do
         if color then statusDot.BackgroundColor3 = color end
     end
 
-    -- ---------- категории (иконки рейки) и под-вкладки ----------
-    local cats, catOrder, activeCat = {}, {}, nil
+    -- ---------- категории и под-вкладки ----------
     local Page = {}
     Page.__index = Page
 
@@ -494,13 +758,15 @@ do
 
     local function paintRail()
         for n, c in pairs(cats) do
-            tw(c.rIcon, 0.15, {ImageColor3 = (n == activeCat) and T.accent or T.muted})
+            local sel = (n == activeCat)
+            tw(c.rIcon, 0.15, {ImageColor3 = sel and T.accent3 or T.muted})
+            tw(c.rLbl, 0.15, {TextColor3 = sel and T.text or T.muted})
         end
     end
     local function paintSubs(c)
         for _, s in ipairs(c.subs) do
             local sel = (s == c.activeSub)
-            tw(s.btn, 0.15, {BackgroundTransparency = sel and 0.8 or 1, TextColor3 = sel and T.accent or T.muted})
+            tw(s.btn, 0.15, {BackgroundTransparency = sel and 0.78 or 1, TextColor3 = sel and T.accent3 or T.muted})
         end
     end
     reg(function()
@@ -515,10 +781,18 @@ do
         if prev then prev.page.frame.Visible = false end
         s.page.frame.CanvasPosition = Vector2.zero
         applySearch(s.page)
-        if animate then playEntrance(s.page) end
+        if animate then
+            playEntrance(s.page)
+            if prev then
+                local x, y = localCenter(s.btn)
+                UI.snowBurst(x, y, 6, 90)
+            end
+        end
         s.page.frame.Visible = true
         paintSubs(c)
     end
+
+    local function itemY(order) return (order - 1) * (ITEM_H + ITEM_GAP) end
 
     function UI.selectCategory(name)
         local c = cats[name]
@@ -535,11 +809,13 @@ do
         if s then selectSub(c, s, true) end
         paintRail()
         railInd.Visible = true
-        local y = 2 + (c.order - 1) * RAIL_STEP
+        local y = itemY(c.order)
         if Anim.full and prev then
-            TweenService:Create(railInd, TweenInfo.new(0.38, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Position = UDim2.fromOffset(6, y)}):Play()
+            TweenService:Create(railInd, TweenInfo.new(0.38, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Position = UDim2.fromOffset(8, y)}):Play()
+            local x, yy = localCenter(c.rBtn)
+            UI.snowBurst(x, yy, 14, 240)
         else
-            railInd.Position = UDim2.fromOffset(6, y)
+            railInd.Position = UDim2.fromOffset(8, y)
         end
     end
 
@@ -552,31 +828,38 @@ do
         new("UIListLayout", {FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder,
             VerticalAlignment = Enum.VerticalAlignment.Center}, c.subRow)
 
-        local ry = 2 + (c.order - 1) * RAIL_STEP
-        local b = new("TextButton", {Position = UDim2.fromOffset(6, ry), Size = UDim2.new(1, -12, 0, 40), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 7}, railList)
-        c.rIcon = makeIcon(b, icon, 20, {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 8})
+        local b = new("TextButton", {Position = UDim2.fromOffset(8, itemY(c.order)), Size = UDim2.new(1, -16, 0, ITEM_H), BackgroundColor3 = Color3.new(1, 1, 1),
+            BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 7}, itemsHolder)
+        corner(b, 12)
+        c.rBtn = b
+        c.rIcon = makeIcon(b, icon, 18, {AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, expanded and 15 or 12, 0.5, 0), ZIndex = 8})
+        c.rLbl = new("TextLabel", {Position = UDim2.fromOffset(44, 0), Size = UDim2.new(1, -50, 1, 0), BackgroundTransparency = 1, Text = name, Font = Enum.Font.GothamSemibold,
+            TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Visible = expanded, ZIndex = 8}, b)
+        expandedOnly[#expandedOnly + 1] = c.rLbl
         b.Activated:Connect(function() UI.selectCategory(name) end)
         b.MouseEnter:Connect(function()
-            tip.Text = name
-            tip.Position = UDim2.fromOffset(RAIL_W + 18, 10 + 60 + ry + 8)
-            tip.Visible = true
-            if name ~= activeCat then tw(c.rIcon, 0.12, {ImageColor3 = T.text}) end
+            if name ~= activeCat then tw(b, 0.12, {BackgroundTransparency = 0.94}) tw(c.rIcon, 0.12, {ImageColor3 = T.text}) end
+            if not expanded then
+                tip.Text = name
+                tip.Position = UDim2.fromOffset(OP + SB_COMPACT + 6, OP + itemsHolder.Position.Y.Offset + itemY(c.order) + 9)
+                tip.Visible = true
+            end
         end)
         b.MouseLeave:Connect(function()
             tip.Visible = false
-            if name ~= activeCat then tw(c.rIcon, 0.12, {ImageColor3 = T.muted}) end
+            if name ~= activeCat then tw(b, 0.15, {BackgroundTransparency = 1}) tw(c.rIcon, 0.15, {ImageColor3 = T.muted}) end
         end)
 
         function c:SubTab(label)
             local sb = new("TextButton", {Size = UDim2.fromOffset(0, 26), AutomaticSize = Enum.AutomaticSize.X, Text = label, Font = Enum.Font.GothamSemibold, TextSize = 11,
                 BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1, AutoButtonColor = false, LayoutOrder = #self.subs + 1, ZIndex = 6}, self.subRow)
-            new("UIPadding", {PaddingLeft = UDim.new(0, 13), PaddingRight = UDim.new(0, 13)}, sb)
+            new("UIPadding", {PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14)}, sb)
             corner(sb, 13)
             reg(function() sb.BackgroundColor3 = T.accent end)
             local frame = new("ScrollingFrame", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3,
                 AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Visible = false, ZIndex = 4}, pagesHolder)
             reg(function() frame.ScrollBarImageColor3 = T.accent end)
-            new("UIPadding", {PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 16), PaddingLeft = UDim.new(0, 2), PaddingRight = UDim.new(0, 8)}, frame)
+            new("UIPadding", {PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 12), PaddingLeft = UDim.new(0, 0), PaddingRight = UDim.new(0, 8)}, frame)
             local two = UI.columns == 2
             local colL = new("Frame", {Size = two and UDim2.new(0.5, -5, 0, 0) or UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, ZIndex = 4}, frame)
             new("UIListLayout", {Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder}, colL)
@@ -604,25 +887,49 @@ do
         end
     end
 
+    -- ---------- широкая / узкая боковая панель ----------
+    local function layoutSidebar(exp, animate)
+        expanded = exp
+        UI.sidebarExpanded = exp
+        local w = exp and SB_FULL or SB_COMPACT
+        local nx = OP + w + GAP
+        local info = TweenInfo.new((animate and Anim.full) and 0.32 or 0, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+        TweenService:Create(sidebar, info, {Size = UDim2.new(0, w, 1, -2 * OP)}):Play()
+        TweenService:Create(content, info, {Position = UDim2.fromOffset(nx, 0), Size = UDim2.new(1, -nx - OP, 1, 0)}):Play()
+        for _, o in ipairs(expandedOnly) do o.Visible = exp end
+        for _, c in pairs(cats) do c.rIcon.Position = UDim2.new(0, exp and 15 or 12, 0.5, 0) end
+        logoBox.Position = exp and UDim2.fromOffset(12, 14) or UDim2.fromOffset(9, 14)
+        avatar.Position = exp and UDim2.fromOffset(9, 9) or UDim2.fromOffset(4, 9)
+        div.Position = exp and UDim2.fromOffset(14, 68) or UDim2.fromOffset(8, 90)
+        div.Size = exp and UDim2.new(1, -28, 0, 1) or UDim2.new(1, -16, 0, 1)
+        itemsHolder.Position = exp and UDim2.fromOffset(0, 98) or UDim2.fromOffset(0, 102)
+        chev.AnchorPoint = exp and Vector2.new(1, 0) or Vector2.new(0.5, 0)
+        chev.Position = exp and UDim2.new(1, -10, 0, 23) or UDim2.new(0.5, 0, 0, 60)
+        chev.Text = exp and "‹" or "›"
+    end
+    function UI.setSidebar(exp) layoutSidebar(exp, true) end
+    chev.Activated:Connect(function() layoutSidebar(not expanded, true) end)
+    layoutSidebar(true, false)
+
     -- ---------- строки ----------
     function Page:Section(title)
         self.n += 1
         local idx = #self.panels + 1
         local parent = (UI.columns == 2 and idx % 2 == 0) and self.colR or self.colL
-        local panel = new("Frame", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = self.n, BorderSizePixel = 0, ZIndex = 5}, parent)
+        local panel = new("Frame", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = self.n, BorderSizePixel = 0, BackgroundTransparency = 0.06, ZIndex = 5}, parent)
         corner(panel, 14)
-        strokeOf(panel, 1, 0.92)
-        reg(function() panel.BackgroundColor3 = T.card end)
+        local pst = strokeOf(panel, 1, 0.9)
+        reg(function() panel.BackgroundColor3 = T.card pst.Color = T.accent3 end)
         new("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder}, panel)
-        new("UIPadding", {PaddingBottom = UDim.new(0, 4)}, panel)
+        new("UIPadding", {PaddingBottom = UDim.new(0, 6)}, panel)
         self.panel, self.pn = panel, 0
         self.panels[idx] = panel
         self.prows[panel] = {}
         if title and title ~= "" then
-            local r = self:_row(28, true)
-            local l = new("TextLabel", {Position = UDim2.fromOffset(14, 4), Size = UDim2.new(1, -28, 1, -4), BackgroundTransparency = 1, Text = string.upper(title),
+            local r = self:_row(30, true)
+            local l = new("TextLabel", {Position = UDim2.fromOffset(14, 6), Size = UDim2.new(1, -28, 1, -6), BackgroundTransparency = 1, Text = string.upper(title),
                 Font = Enum.Font.GothamBlack, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7}, r)
-            reg(function() l.TextColor3 = T.accent end)
+            reg(function() l.TextColor3 = T.accent2 end)
         end
     end
 
@@ -633,7 +940,7 @@ do
         if h <= 0 then row.AutomaticSize = Enum.AutomaticSize.Y end
         local inner = new("Frame", {Name = "Inner", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 6}, row)
         if not noLine and self.pn > 1 then
-            new("Frame", {Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -24, 0, 1), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.94,
+            new("Frame", {Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -28, 0, 1), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.94,
                 BorderSizePixel = 0, ZIndex = 6}, row)
         end
         inner.MouseEnter:Connect(function() tw(inner, 0.12, {BackgroundTransparency = 0.955}) end)
@@ -987,7 +1294,7 @@ end))
 local unload
 
 
--- ===== Build A Boat For Treasure: автофарм =====
+-- ===== Build A Boat For Treasure: auto farm =====
 -- Происхождение путей по умолчанию (НЕ измерено на текущей версии игры; проверяется в рантайме):
 --   Workspace.BoatStages.NormalStages.CaveStage1..10.DarknessPart  и  ...NormalStages.TheEnd.GoldenChest.Trigger
 --   источники: публичные скрипты (Stefanuk12/ROBLOX, lilmond/BABFT_Autofarm, xenoscripts/bloxscript4you).
@@ -999,11 +1306,11 @@ local function disconnectAllList(list)
 end
 
 local FarmConfig = {
-    Enabled = false, Source = "Авто", Move = "Teleport", GlideSpeed = 140,
+    Enabled = false, Source = "Auto", Move = "Teleport", GlideSpeed = 140,
     StageDwell = 2.0, HoldStep = 0.1, ChestHold = 30, BetweenRuns = 5,
     RespawnWait = 20, ForceReset = true, Jitter = 0.2, Noclip = true, AntiAfk = true,
 }
-local Farm = {token = 0, runs = 0, state = "выключен", note = nil, startT = 0, baseGold = nil, scanText = "результатов пока нет", routeText = "не проверен"}
+local Farm = {token = 0, runs = 0, state = "Off", note = nil, startT = 0, baseGold = nil, scanText = "No results yet", routeText = "Not checked"}
 local Recorded = {}
 local ROUTE_FILE = "YBI_BABFT_route.json"
 
@@ -1107,7 +1414,7 @@ do
         local route, missing = {}, {}
         local bs = Workspace:FindFirstChild("BoatStages")
         local ns = bs and bs:FindFirstChild("NormalStages")
-        if not ns then return nil, "Workspace.BoatStages.NormalStages не найден (карта другая или не загрузилась): используй Скан или запись маршрута" end
+        if not ns then return nil, "Workspace.BoatStages.NormalStages not found (different map or not loaded yet): use Scan or record a route" end
         for i = 1, 10 do
             local st = ns:FindFirstChild("CaveStage" .. i)
             local dp = st and st:FindFirstChild("DarknessPart")
@@ -1126,15 +1433,15 @@ do
             missing[#missing + 1] = "TheEnd.GoldenChest.Trigger"
         end
         local note = nil
-        if #missing > 0 then note = "не найдено: " .. table.concat(missing, ", ") end
+        if #missing > 0 then note = "Missing: " .. table.concat(missing, ", ") end
         return route, note
     end
 
     function Farm.buildRoute()
-        if FarmConfig.Source == "Записанный" then
+        if FarmConfig.Source == "Recorded" then
             local r = {}
             for _, p in ipairs(Recorded) do r[#r + 1] = {pos = p.pos, label = p.label, kind = p.kind} end
-            return r, (#r == 0) and "записанный маршрут пуст" or nil
+            return r, (#r == 0) and "Recorded route is empty" or nil
         end
         return resolveDefault()
     end
@@ -1154,7 +1461,7 @@ do
         for _, e in ipairs(route) do
             if e.kind == "chest" then chest += 1 else stages += 1 end
         end
-        Farm.routeText = string.format("источник: %s • этапов: %d • сундук: %s%s", FarmConfig.Source, stages, chest > 0 and "есть" or "нет", note and (" • " .. note) or "")
+        Farm.routeText = string.format("Source: %s • Stages: %d • Chest: %s%s", FarmConfig.Source, stages, chest > 0 and "found" or "missing", note and (" • " .. note) or "")
         return #route > 0 and chest > 0
     end
 
@@ -1214,7 +1521,7 @@ do
         Farm.baseGold = g and g.Value or nil
         while not aborted(tok) do
             if not currentChar() then
-                Farm.state = "жду персонажа"
+                Farm.state = "Waiting for character"
                 task.wait(0.5)
             else
                 local route, note = Farm.buildRoute()
@@ -1222,9 +1529,9 @@ do
                 local hasChest = false
                 if route then for _, e in ipairs(route) do if e.kind == "chest" then hasChest = true end end end
                 if not route or #route == 0 or not hasChest then
-                    Farm.state = "маршрут не готов"
+                    Farm.state = "Route not ready"
                     FarmConfig.Enabled = false
-                    if Farm.onStop then Farm.onStop(note or "маршрут не готов: нет сундука") end
+                    if Farm.onStop then Farm.onStop(note or "Route not ready: no chest point") end
                     break
                 end
                 setNoclip(FarmConfig.Noclip)
@@ -1233,7 +1540,7 @@ do
                 if reached then
                     Farm.runs += 1
                     local oldCh = player.Character
-                    Farm.state = "жду респавн"
+                    Farm.state = "Waiting for respawn"
                     local t0 = os.clock()
                     while os.clock() - t0 < FarmConfig.RespawnWait and player.Character == oldCh and Farm.token == tok and not unloaded do task.wait(0.25) end
                     if player.Character == oldCh and FarmConfig.ForceReset and not aborted(tok) then
@@ -1242,17 +1549,17 @@ do
                         local t1 = os.clock()
                         while os.clock() - t1 < 15 and player.Character == oldCh and Farm.token == tok and not unloaded do task.wait(0.25) end
                     end
-                    Farm.state = "пауза между забегами"
+                    Farm.state = "Pause between runs"
                     waitFor(tok, rnd(FarmConfig.BetweenRuns))
                 else
-                    Farm.state = "забег прерван (персонаж умер?)"
+                    Farm.state = "Run interrupted (character died?)"
                     waitFor(tok, 1.5)
                 end
             end
         end
         if Farm.token == tok then
             setNoclip(false)
-            Farm.state = "выключен"
+            Farm.state = "Off"
         end
     end
 
@@ -1266,26 +1573,26 @@ do
         Farm.token += 1
         FarmConfig.Enabled = false
         setNoclip(false)
-        Farm.state = "выключен"
+        Farm.state = "Off"
     end
 
     function Farm.infoText()
         local g = findGold()
-        local goldTxt = "значение золота не найдено (нет leaderstats / поля с «gold»)"
+        local goldTxt = "Gold value not found (no leaderstats / value named gold)"
         if g then
             local delta = Farm.baseGold and (g.Value - Farm.baseGold) or 0
-            goldTxt = string.format("%s = <b>%s</b> (%s%s за сессию фарма)", esc(g.Name), tostring(g.Value), delta >= 0 and "+" or "", tostring(delta))
+            goldTxt = string.format("%s = <b>%s</b> (%s%s this farm session)", esc(g.Name), tostring(g.Value), delta >= 0 and "+" or "", tostring(delta))
         end
         local secs = FarmConfig.Enabled and (os.clock() - Farm.startT) or 0
-        return string.format("Состояние: <b>%s</b>\nЗабегов: <b>%d</b> • в работе: %d:%02d\n%s\nМаршрут: %s",
+        return string.format("State: <b>%s</b>\nRuns: <b>%d</b> • Uptime: %d:%02d\n%s\nRoute: %s",
             esc(Farm.state), Farm.runs, math.floor(secs / 60), math.floor(secs % 60), goldTxt, esc(Farm.routeText))
     end
 
     -- ---------- запись маршрута ----------
     function Farm.record(kind)
         local _, root = currentChar()
-        if not root then return false, "нет персонажа" end
-        if #Recorded >= 64 then return false, "максимум 64 точки" end
+        if not root then return false, "No character" end
+        if #Recorded >= 64 then return false, "Maximum 64 points" end
         local n = 0
         for _, p in ipairs(Recorded) do if p.kind == "stage" then n += 1 end end
         Recorded[#Recorded + 1] = {pos = root.Position, kind = kind, label = (kind == "chest") and "Chest" or ("Stage " .. (n + 1))}
@@ -1295,17 +1602,17 @@ do
     function Farm.clear() Recorded = {} end
     function Farm.recordedCount() return #Recorded end
     function Farm.save()
-        if type(writefile) ~= "function" then return false, "writefile недоступен на этом исполнителе" end
+        if type(writefile) ~= "function" then return false, "writefile is not available on this executor" end
         local pts = {}
         for _, p in ipairs(Recorded) do pts[#pts + 1] = {x = p.pos.X, y = p.pos.Y, z = p.pos.Z, kind = p.kind, label = p.label} end
         local ok, err = pcall(function() writefile(ROUTE_FILE, HttpService:JSONEncode({v = 1, points = pts})) end)
         return ok, ok and #pts or tostring(err)
     end
     function Farm.load()
-        if type(readfile) ~= "function" or type(isfile) ~= "function" then return false, "readfile/isfile недоступны" end
-        if not isfile(ROUTE_FILE) then return false, "файл маршрута не найден" end
+        if type(readfile) ~= "function" or type(isfile) ~= "function" then return false, "readfile/isfile are not available" end
+        if not isfile(ROUTE_FILE) then return false, "Route file not found" end
         local ok, data = pcall(function() return HttpService:JSONDecode(readfile(ROUTE_FILE)) end)
-        if not ok or type(data) ~= "table" or type(data.points) ~= "table" then return false, "файл повреждён" end
+        if not ok or type(data) ~= "table" or type(data.points) ~= "table" then return false, "File is corrupted" end
         local new = {}
         for _, p in ipairs(data.points) do
             if type(p) == "table" and type(p.x) == "number" and type(p.y) == "number" and type(p.z) == "number"
@@ -1319,7 +1626,7 @@ do
         return true, #new
     end
     function Farm.recordedText()
-        if #Recorded == 0 then return "записанных точек нет" end
+        if #Recorded == 0 then return "No recorded points" end
         local lines = {}
         for i, p in ipairs(Recorded) do
             lines[#lines + 1] = string.format("%d. %s  (%.0f, %.0f, %.0f)", i, p.label, p.pos.X, p.pos.Y, p.pos.Z)
@@ -1329,10 +1636,10 @@ do
 
     function Farm.gotoPoint(i)
         local route, note = Farm.buildRoute()
-        if not route or not route[i] then return false, note or "точки с таким номером нет" end
+        if not route or not route[i] then return false, note or "No point with that number" end
         local _, root = currentChar()
         local cf = cframeOf(route[i])
-        if not root or not cf then return false, "нет персонажа или точки" end
+        if not root or not cf then return false, "No character or point" end
         root.CFrame = cf
         root.AssemblyLinearVelocity = Vector3.zero
         return true, route[i].label
@@ -1364,16 +1671,192 @@ do
                 if #out >= 60 then break end
             end
             scanBusy = false
-            Farm.scanText = (#out > 0) and (esc(table.concat(out, "\n")) .. string.format("\n\nпросмотрено объектов: %d", n)) or string.format("ничего не найдено (просмотрено %d объектов)", n)
+            Farm.scanText = (#out > 0) and (esc(table.concat(out, "\n")) .. string.format("\n\nObjects scanned: %d", n)) or string.format("Nothing found (%d objects scanned)", n)
             if done then done(#out) end
         end)
     end
 end
 Farm.setAntiAfk(FarmConfig.AntiAfk)
 
--- ===== вкладки =====
+-- ===== status helpers (Main tab) =====
+local Stat = {}
+do
+    local sessionStart = os.clock()
+    local placeName = "…"
+    task.spawn(function()
+        local ok, info = pcall(function() return game:GetService("MarketplaceService"):GetProductInfo(game.PlaceId) end)
+        if ok and type(info) == "table" and info.Name then placeName = tostring(info.Name) end
+    end)
+    local function esc(s) return Farm.esc(s) end
+    local function yn(b) return b and "Yes" or "No" end
+    local function fmtTime(sec)
+        sec = math.max(0, math.floor(sec))
+        return string.format("%d:%02d:%02d", math.floor(sec / 3600), math.floor(sec / 60) % 60, sec % 60)
+    end
+
+    function Stat.user()
+        local hidden = UI.isNickHidden()
+        local membership = "Standard"
+        pcall(function() membership = player.MembershipType.Name end)
+        local device = IS_TOUCH and "Mobile (touch)" or "PC"
+        pcall(function()
+            if UserInputService.GamepadEnabled and not UserInputService.KeyboardEnabled and not UserInputService.TouchEnabled then device = "Console / gamepad" end
+        end)
+        local vp = Workspace.CurrentCamera and Workspace.CurrentCamera.ViewportSize
+        return string.format("Display name: <b>%s</b>\nUsername: <b>%s</b>\nUser ID: <b>%s</b>\nAccount age: <b>%s days</b>\nMembership: <b>%s</b>\nLocale: <b>%s</b>\nPlatform: <b>%s</b>%s",
+            hidden and "Hidden" or esc(player.DisplayName), hidden and "Hidden" or esc(player.Name), hidden and "Hidden" or tostring(player.UserId),
+            tostring(player.AccountAge), esc(membership), esc(player.LocaleId), device, vp and string.format(" • %dx%d", vp.X, vp.Y) or "")
+    end
+
+    function Stat.inj()
+        local rbx = "unknown"
+        pcall(function() rbx = version() end)
+        local fs = type(writefile) == "function" and type(readfile) == "function" and type(isfile) == "function"
+        return string.format("Injector: <b>%s</b>\nRoblox client: <b>%s</b>\nFile system: <b>%s</b> • gethui: <b>%s</b> • newcclosure: <b>%s</b>\nhookfunction: <b>%s</b> • hookmetamethod: <b>%s</b> • fireproximityprompt: <b>%s</b>\nHTTP request: <b>%s</b> • setclipboard: <b>%s</b> • Drawing: <b>%s</b>",
+            esc(executorName()), esc(rbx), yn(fs), yn(type(gethui) == "function"), yn(type(newcclosure) == "function"),
+            yn(type(hookfunction) == "function"), yn(type(hookmetamethod) == "function"), yn(type(fireproximityprompt) == "function"),
+            yn(type(request) == "function" or type(http_request) == "function"), yn(type(setclipboard) == "function"), yn(type(Drawing) == "table" or type(Drawing) == "userdata"))
+    end
+
+    function Stat.game()
+        local priv = (game.PrivateServerId ~= "") and "Private server" or "Public server"
+        local job = (game.JobId ~= "") and game.JobId or "(none)"
+        return string.format("Place: <b>%s</b>\nPlace ID: <b>%s</b> • Game ID: <b>%s</b>\nServer: <b>%s</b> • Players: <b>%d/%d</b>\nJob ID: %s",
+            esc(placeName), tostring(game.PlaceId), tostring(game.GameId), priv, #Players:GetPlayers(), Players.MaxPlayers, esc(job))
+    end
+
+    function Stat.live()
+        local mem
+        pcall(function() mem = math.floor(game:GetService("Stats"):GetTotalMemoryUsageMb() + 0.5) end)
+        return string.format("FPS: <b>%s</b> • Ping: <b>%s</b> • Memory: <b>%s</b>\nScript session: <b>%s</b> • Server uptime: <b>%s</b>\nAuto Farm: <b>%s</b> • Runs: <b>%d</b>",
+            Farm.fps and tostring(math.floor(Farm.fps + 0.5)) or "…", Farm.ping and (tostring(Farm.ping) .. " ms") or "—", mem and (tostring(mem) .. " MB") or "—",
+            fmtTime(os.clock() - sessionStart), fmtTime(Workspace.DistributedGameTime), esc(Farm.state), Farm.runs)
+    end
+end
+
+
+-- ===== Fling: general physics-based fling (teleport near target + extreme velocity) =====
+-- Not a BABFT-specific remote exploit: this is the same technique used across most public Roblox fling
+-- scripts — abusing Roblox's own collision resolution by moving your HumanoidRootPart into another
+-- player's hitbox with a huge AssemblyLinearVelocity/AssemblyAngularVelocity, so the physics engine
+-- "resolves" the overlap by launching one or both characters. No specific GitHub repo is credited because
+-- this exact snippet isn't lifted from one; it is the common pattern (see e.g. the "Spin Fling" entries on
+-- public script-dump sites). It is NOT reading or writing any BABFT remote, so it works the same in any game.
+local FlingConfig = {Enabled = false, Mode = "Nearest", TargetNick = "", Power = 95, Spin = true, ByeOnTouch = false}
+local Fling = {}
+
+do
+    local Ent = {}
+    local function bindChar(e, char)
+        e.char, e.root, e.hum = char, nil, nil
+        if not char then return end
+        task.spawn(function()
+            local root = char:WaitForChild("HumanoidRootPart", 10)
+            local hum = char:WaitForChild("Humanoid", 10)
+            if e.char == char then e.root, e.hum = root, hum end
+        end)
+    end
+    local function addEnt(plr)
+        if plr == player or Ent[plr] then return end
+        local e = {plr = plr}
+        Ent[plr] = e
+        track(plr.CharacterAdded:Connect(function(c) bindChar(e, c) end))
+        track(plr.CharacterRemoving:Connect(function() bindChar(e, nil) end))
+        if plr.Character then bindChar(e, plr.Character) end
+    end
+    for _, p in ipairs(Players:GetPlayers()) do addEnt(p) end
+    track(Players.PlayerAdded:Connect(addEnt))
+    track(Players.PlayerRemoving:Connect(function(plr) Ent[plr] = nil end))
+
+    local function valid(plr)
+        local e = plr and Ent[plr]
+        return e ~= nil and e.root ~= nil and e.root.Parent ~= nil and e.hum ~= nil and e.hum.Health > 0
+    end
+    local function findByNick(q)
+        q = string.lower((q or ""):gsub("^%s+", ""):gsub("%s+$", ""))
+        if q == "" then return nil end
+        for _, plr in ipairs(Players:GetPlayers()) do
+            if plr ~= player and (string.lower(plr.Name) == q or string.lower(plr.DisplayName) == q) then return plr end
+        end
+        for _, plr in ipairs(Players:GetPlayers()) do
+            if plr ~= player and (string.find(string.lower(plr.Name), q, 1, true) or string.find(string.lower(plr.DisplayName), q, 1, true)) then return plr end
+        end
+        return nil
+    end
+    local function pickTarget(myRoot)
+        if FlingConfig.Mode == "ByNick" then
+            local p = findByNick(FlingConfig.TargetNick)
+            return valid(p) and p or nil
+        end
+        local cands, best, bestD = {}, nil, math.huge
+        for plr in pairs(Ent) do
+            if valid(plr) then
+                cands[#cands + 1] = plr
+                if myRoot then
+                    local d = (Ent[plr].root.Position - myRoot.Position).Magnitude
+                    if d < bestD then best, bestD = plr, d end
+                end
+            end
+        end
+        if #cands == 0 then return nil end
+        if FlingConfig.Mode == "Random" then return cands[math.random(1, #cands)] end
+        return best
+    end
+
+    local tok = 0
+    function Fling.start()
+        tok += 1
+        local my = tok
+        FlingConfig.Enabled = true
+        task.spawn(function()
+            while FlingConfig.Enabled and tok == my and not unloaded do
+                local ch = player.Character
+                local root = ch and ch:FindFirstChild("HumanoidRootPart")
+                local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+                if root and hum and hum.Health > 0 then
+                    local tgt = pickTarget(root)
+                    local tRoot = tgt and Ent[tgt] and Ent[tgt].root
+                    if tRoot then
+                        local dir = tRoot.Position - root.Position
+                        if dir.Magnitude > 0.2 then root.CFrame = CFrame.new(tRoot.Position - dir.Unit * 1.3) end
+                        root.AssemblyLinearVelocity = Vector3.new(1, 0.85, 1) * FlingConfig.Power * 8
+                        if FlingConfig.Spin then root.AssemblyAngularVelocity = Vector3.new(0, 450, 0) end
+                    end
+                end
+                RunService.Heartbeat:Wait()
+            end
+        end)
+    end
+    function Fling.stop()
+        tok += 1
+        FlingConfig.Enabled = false
+        local ch = player.Character
+        local root = ch and ch:FindFirstChild("HumanoidRootPart")
+        if root then root.AssemblyLinearVelocity = Vector3.zero root.AssemblyAngularVelocity = Vector3.zero end
+    end
+    local onceTok = 0
+    function Fling.once(mode, seconds)
+        local found = false
+        for plr in pairs(Ent) do
+            if valid(plr) and (mode == "Nearest" or Ent[plr].role == nil) then found = true end
+        end
+        if mode == "ByNick" then found = valid(findByNick(FlingConfig.TargetNick)) end
+        if not found then return false, "No valid target found" end
+        onceTok += 1
+        local tok2 = onceTok
+        FlingConfig.Mode = mode
+        Fling.start()
+        task.delay(seconds or 3, function()
+            if onceTok == tok2 then Fling.stop() end
+        end)
+        return true
+    end
+end
+
+-- ===== tabs =====
 local unload
 local farmInfo, routeInfo, recInfo, scanInfo
+local statUser, statInj, statGame, statLive
 
 do
     local farmToggle
@@ -1382,121 +1865,190 @@ do
         UI.toast(msg)
     end
 
-    local fc = UI.newCategory("Автофарм", "rocket", "Build A Boat For Treasure")
-    local fm = fc:SubTab("Фарм")
-    fm:Section("Автофарм золота")
-    farmToggle = fm:Toggle("Автофарм", "rocket", false, function(v)
+    -- Main
+    local mc = UI.newCategory("Main", "home", "User, injector and session")
+    local ms = mc:SubTab("Status")
+    ms:Section("User")
+    statUser = ms:Info(Stat.user())
+    ms:Section("Injector")
+    statInj = ms:Info(Stat.inj())
+    ms:Section("Game & Server")
+    statGame = ms:Info(Stat.game())
+    ms:Section("Session")
+    statLive = ms:Info(Stat.live())
+
+    -- Auto Farm
+    local fc = UI.newCategory("Auto Farm", "rocket", "Build A Boat For Treasure")
+    local fm = fc:SubTab("Farm")
+    fm:Section("Gold Auto Farm")
+    farmToggle = fm:Toggle("Auto Farm", "rocket", false, function(v)
         if v then
             if not Farm.checkRoute() then
                 farmToggle.Set(false, true)
-                UI.toast("Маршрут не готов — см. вкладку «Маршрут»")
+                UI.toast("Route is not ready: see the Route tab")
                 return
             end
             Farm.runs = 0
             Farm.start()
-            UI.toast("Автофарм запущен")
+            UI.toast("Auto Farm started")
         else
             Farm.stop()
-            UI.toast("Автофарм остановлен")
+            UI.toast("Auto Farm stopped")
         end
     end)
     farmInfo = fm:Info("…")
-    fm:Section("Движение")
-    fm:Cycle("Метод перемещения", "move", {"Teleport", "Glide"}, FarmConfig.Move, function(v) FarmConfig.Move = v end)
-    fm:Slider("Скорость Glide (не откалибровано)", "gauge", 40, 400, FarmConfig.GlideSpeed, 0, " st/s", function(v) FarmConfig.GlideSpeed = v end)
-    fm:Slider("Пауза на этапе", "timer", 0.5, 6, FarmConfig.StageDwell, 1, " с", function(v) FarmConfig.StageDwell = v end)
-    fm:Slider("Удержание у сундука", "lock", 5, 120, FarmConfig.ChestHold, 0, " с", function(v) FarmConfig.ChestHold = v end)
-    fm:Slider("Пауза между забегами", "timer", 1, 30, FarmConfig.BetweenRuns, 0, " с", function(v) FarmConfig.BetweenRuns = v end)
-    fm:Section("Респавн и поведение")
-    fm:Slider("Ждать респавн после сундука", "refresh", 5, 60, FarmConfig.RespawnWait, 0, " с", function(v) FarmConfig.RespawnWait = v end)
-    fm:Toggle("Ресет, если игра не респавнит сама", "power", FarmConfig.ForceReset, function(v) FarmConfig.ForceReset = v end)
-    fm:Slider("Случайность пауз (jitter)", "dices", 0, 50, FarmConfig.Jitter * 100, 0, "%", function(v) FarmConfig.Jitter = v / 100 end)
-    fm:Toggle("Noclip во время забега", "ghost", FarmConfig.Noclip, function(v) FarmConfig.Noclip = v end)
+    fm:Section("Movement")
+    fm:Cycle("Movement method", "move", {"Teleport", "Glide"}, FarmConfig.Move, function(v) FarmConfig.Move = v end)
+    fm:Slider("Glide speed (uncalibrated)", "gauge", 40, 400, FarmConfig.GlideSpeed, 0, " st/s", function(v) FarmConfig.GlideSpeed = v end)
+    fm:Slider("Stage dwell time", "timer", 0.5, 6, FarmConfig.StageDwell, 1, " s", function(v) FarmConfig.StageDwell = v end)
+    fm:Slider("Chest hold time", "lock", 5, 120, FarmConfig.ChestHold, 0, " s", function(v) FarmConfig.ChestHold = v end)
+    fm:Slider("Pause between runs", "timer", 1, 30, FarmConfig.BetweenRuns, 0, " s", function(v) FarmConfig.BetweenRuns = v end)
+    fm:Section("Respawn & behavior")
+    fm:Slider("Respawn wait after chest", "refresh", 5, 60, FarmConfig.RespawnWait, 0, " s", function(v) FarmConfig.RespawnWait = v end)
+    fm:Toggle("Force reset if the game doesn't respawn you", "power", FarmConfig.ForceReset, function(v) FarmConfig.ForceReset = v end)
+    fm:Slider("Wait randomization (jitter)", "dices", 0, 50, FarmConfig.Jitter * 100, 0, "%", function(v) FarmConfig.Jitter = v / 100 end)
+    fm:Toggle("Noclip during run", "ghost", FarmConfig.Noclip, function(v) FarmConfig.Noclip = v end)
     fm:Toggle("Anti-AFK", "person", FarmConfig.AntiAfk, function(v) Farm.setAntiAfk(v) end)
 
-    local rt = fc:SubTab("Маршрут")
-    rt:Section("Источник маршрута")
-    rt:Cycle("Источник", "layers", {"Авто", "Записанный"}, FarmConfig.Source, function(v) FarmConfig.Source = v Farm.checkRoute() end)
-    rt:Button("Проверить маршрут", "check", "", function()
+    local rt = fc:SubTab("Route")
+    rt:Section("Route source")
+    rt:Cycle("Source", "layers", {"Auto", "Recorded"}, FarmConfig.Source, function(v) FarmConfig.Source = v Farm.checkRoute() end)
+    rt:Button("Check route", "check", "", function()
         local ok = Farm.checkRoute()
-        UI.toast(ok and "Маршрут готов" or "Маршрут не готов")
+        UI.toast(ok and "Route is ready" or "Route is not ready")
     end)
     routeInfo = rt:Info("…")
-    rt:Section("Запись своего маршрута (встань в точку и нажми)")
-    rt:Button("Записать точку: этап", "pin", "", function()
+    rt:Section("Record your own route (stand on a point and press)")
+    rt:Button("Record point: stage", "pin", "", function()
         local ok, r = Farm.record("stage")
-        UI.toast(ok and ("Записано точек: " .. r) or r)
+        UI.toast(ok and ("Points recorded: " .. r) or r)
     end)
-    rt:Button("Записать точку: сундук (конец)", "crown", "", function()
+    rt:Button("Record point: chest (end)", "crown", "", function()
         local ok, r = Farm.record("chest")
-        UI.toast(ok and ("Записано точек: " .. r) or r)
+        UI.toast(ok and ("Points recorded: " .. r) or r)
     end)
-    rt:Button("Удалить последнюю", "trash", "", function() Farm.undo() end)
-    rt:Button("Очистить маршрут", "trash", "", function() Farm.clear() end)
-    rt:Button("Сохранить в файл", "save", "", function()
+    rt:Button("Delete last point", "trash", "", function() Farm.undo() end)
+    rt:Button("Clear route", "trash", "", function() Farm.clear() end)
+    rt:Button("Save to file", "save", "", function()
         local ok, r = Farm.save()
-        UI.toast(ok and ("Сохранено точек: " .. r) or ("Не сохранено: " .. r))
+        UI.toast(ok and ("Points saved: " .. r) or ("Not saved: " .. r))
     end)
-    rt:Button("Загрузить из файла", "refresh", "", function()
+    rt:Button("Load from file", "refresh", "", function()
         local ok, r = Farm.load()
-        UI.toast(ok and ("Загружено точек: " .. r) or ("Не загружено: " .. r))
+        UI.toast(ok and ("Points loaded: " .. r) or ("Not loaded: " .. r))
     end)
     recInfo = rt:Info("…")
-    rt:Section("Проверка точки")
+    rt:Section("Test a point")
     local testIdx = 1
-    rt:Slider("Номер точки", "target", 1, 30, 1, 0, "", function(v) testIdx = v end)
-    rt:Button("Телепорт к выбранной точке", "locate", "", function()
+    rt:Slider("Point number", "target", 1, 30, 1, 0, "", function(v) testIdx = v end)
+    rt:Button("Teleport to selected point", "locate", "", function()
         local ok, r = Farm.gotoPoint(testIdx)
         UI.toast(ok and ("TP: " .. r) or r)
     end)
 
-    local sc = fc:SubTab("Скан")
-    sc:Section("Поиск объектов в Workspace (только чтение)")
+    local sc = fc:SubTab("Scan")
+    sc:Section("Search Workspace objects (read-only)")
     local patterns = "stage, chest, darkness, theend"
-    sc:Input("Шаблоны имён (через запятую)", "search", "stage, chest", patterns, function(t) patterns = t end)
-    sc:Button("Сканировать Workspace", "scan", "", function()
-        UI.toast("Скан…")
-        Farm.scan(patterns, function(n) UI.toast("Скан завершён: " .. n .. " совпад.") end)
+    sc:Input("Name patterns (comma-separated)", "search", "stage, chest", patterns, function(t) patterns = t end)
+    sc:Button("Scan Workspace", "scan", "", function()
+        UI.toast("Scanning…")
+        Farm.scan(patterns, function(n) UI.toast("Scan finished: " .. n .. " matches") end)
     end)
     scanInfo = sc:Info("…")
 
-    local sr = fc:SubTab("Источники")
-    sr:Section("Откуда данные")
-    sr:Info("Пути <b>Workspace.BoatStages.NormalStages.CaveStage1–10.DarknessPart</b> и <b>…TheEnd.GoldenChest.Trigger</b> взяты из публичных скриптов (Stefanuk12/ROBLOX, lilmond/BABFT_Autofarm, др.). Они <b>не проверены</b> на текущей версии игры: перед стартом скрипт проверяет, что пути существуют. Паузы 2 с на этап и 5 с между забегами — из тех же скриптов; удержание у сундука (30 с) и скорость Glide выбраны мной и не откалиброваны.\nКак игра выдаёт золото и что происходит у сундука, я не измерял: если нет прироста, используй Скан и запись маршрута.")
-    sr:Info(string.format("Исполнитель: <b>%s</b>\nwritefile/readfile/isfile: <b>%s</b>\nПлатформа: <b>%s</b>", Farm.esc(executorName()),
-        (type(writefile) == "function" and type(readfile) == "function" and type(isfile) == "function") and "есть" or "нет (сохранение маршрута недоступно)",
-        IS_TOUCH and "телефон" or "ПК"))
+    -- Fling
+    local flC = UI.newCategory("Fling", "bomb", "Physics fling (not BABFT-specific)")
+    local flt = flC:SubTab("Fling")
+    flt:Section("Target")
+    local flingToggle
+    flt:Cycle("Target mode", "target", {"Nearest", "Random", "ByNick"}, FlingConfig.Mode, function(v) FlingConfig.Mode = v end)
+    flt:Input("Target nick (for ByNick)", "search", "Username or display name", FlingConfig.TargetNick, function(t) FlingConfig.TargetNick = t end)
+    flt:Section("Fling")
+    flingToggle = flt:Toggle("Enable fling", "bomb", false, function(v)
+        if v then Fling.start() else Fling.stop() end
+    end)
+    flt:Slider("Power", "flame", 20, 250, FlingConfig.Power, 0, "", function(v) FlingConfig.Power = v end)
+    flt:Toggle("Spin while flinging", "tornado", FlingConfig.Spin, function(v) FlingConfig.Spin = v end)
+    flt:Section("Quick actions")
+    flt:Button("Fling nearest once (3s)", "bomb", "", function()
+        local ok, err = Fling.once("Nearest", 3)
+        UI.toast(ok and "Flinging nearest for 3s" or err)
+    end)
+    flt:Button("Fling by nick once (3s)", "bomb", "", function()
+        local ok, err = Fling.once("ByNick", 3)
+        UI.toast(ok and "Flinging target for 3s" or err)
+    end)
+    flt:Section("About")
+    flt:Info("This is the common public fling pattern — teleport your character into the target's hitbox with an extreme velocity so Roblox's own physics resolution launches one or both characters. It is not tied to a specific GitHub repo, is not BABFT-specific, and does not read or write any game remote.")
 
-    -- Настройки
-    local setC = UI.newCategory("Настройки", "settings", "Тема, анимации и окно")
-    local lk = setC:SubTab("Внешний вид")
-    lk:Section("Тема и анимации")
-    lk:Cycle("Тема", "palette", ThemeOrder, "Ember", function(v) applyTheme(v) UI.toast("Тема: " .. v) end)
-    lk:Cycle("Анимации", "wand", {"Full", "Lite"}, "Full", function(v)
+    -- Settings
+    local setC = UI.newCategory("Settings", "settings", "Theme, animations and window")
+    local lk = setC:SubTab("Appearance")
+    lk:Section("Theme")
+    lk:Cycle("Theme", "palette", ThemeOrder, "Winter", function(v) applyTheme(v) UI.toast("Theme: " .. v) end)
+    lk:Cycle("Animations", "wand", {"Full", "Lite"}, "Full", function(v)
         Anim.full = (v == "Full")
-        petalsOn = Anim.full and not IS_TOUCH
-        for _, p in ipairs(petals) do p.f.Visible = petalsOn end
-        UI.toast(Anim.full and "Анимации: полные" or "Lite: без лишних анимаций")
+        Snow.setEnabled(Anim.full)
+        UI.toast(Anim.full and "Animations: full" or "Lite: reduced animations")
     end)
-    lk:Toggle("Лепестки в меню", "snowflake", petalsOn, function(v)
-        petalsOn = v
-        for _, p in ipairs(petals) do p.f.Visible = v end
+    lk:Section("Snow")
+    lk:Toggle("Background snowfall", "snowflake", true, function(v) Snow.setEnabled(v) end)
+    lk:Slider("Snow density", "sliders", 0.2, 1, 1, 2, "x", function(v) Snow.setDensity(v) end)
+    lk:Toggle("Snow burst when switching tabs", "wand", true, function(v) Snow.burstOn = v end)
+    lk:Section("Layout")
+    lk:Toggle("Wide sidebar", "layers", true, function(v) UI.setSidebar(v) end)
+    lk:Cycle("Columns", "layers", {"2 columns", "1 column"}, UI.columns == 2 and "2 columns" or "1 column", function(v) UI.setColumns(v == "2 columns" and 2 or 1) end)
+    lk:Slider("Menu scale", "maximize", 0.6, 1.3, 1, 2, "x", function(v) userScale = v refreshScale() end)
+    local ic = setC:SubTab("Icons")
+    ic:Section("Logo")
+    ic:Input("Logo (rbxassetid, digits)", "image", "e.g. 1234567890", USER.logo or "", function(t)
+        USER.logo = digitsOf(t) or ""
+        UI.setLogo(USER.logo)
+        UI.saveSettings()
+        UI.toast(USER.logo ~= "" and "Applying logo…" or "Logo reset")
     end)
-    lk:Section("Раскладка")
-    lk:Cycle("Колонки", "layers", {"2 колонки", "1 колонка"}, UI.columns == 2 and "2 колонки" or "1 колонка", function(v) UI.setColumns(v == "2 колонки" and 2 or 1) end)
-    lk:Slider("Масштаб меню", "maximize", 0.6, 1.3, 1, 2, "x", function(v) userScale = v refreshScale() end)
-    local wn = setC:SubTab("Окно")
-    wn:Section("Управление окном")
-    wn:Button("Сбросить размер и позицию", "refresh", "", function()
+    ic:Button("Reset logo", "refresh", "", function()
+        USER.logo = ""
+        UI.setLogo("")
+        UI.saveSettings()
+    end)
+    ic:Section("Icon mode")
+    ic:Cycle("Icons", "toggle", {"Assets", "Symbols"}, "Assets", function(v)
+        UI.setIconMode(v)
+        UI.toast(v == "Assets" and "Icons: rbxassetid" or "Icons: symbols")
+    end)
+    ic:Section("Custom icons by name")
+    local pendingName = ""
+    ic:Input("Icon name", "tag", "rocket, settings, home…", "", function(t) pendingName = string.lower((t:gsub("%s+", ""))) end)
+    ic:Input("rbxassetid for it", "image", "digits; empty = default", "", function(t)
+        if pendingName == "" then UI.toast("Enter the icon name first") return end
+        local ok, err = UI.overrideIcon(pendingName, t)
+        if ok then
+            UI.saveSettings()
+            UI.toast("Icon \"" .. pendingName .. "\" updated")
+        else
+            UI.toast(err)
+        end
+    end)
+    ic:Button("Reset all custom icons", "trash", "", function()
+        UI.resetIcons()
+        UI.saveSettings()
+        UI.toast("Custom icons reset")
+    end)
+    ic:Section("Help")
+    ic:Info("Use the ID of an <b>Image</b> asset (not a Decal) that your account can access; uploaded images go through moderation. If an image fails to load within a few seconds, the default icon/symbol is shown.\nAvailable names: " .. table.concat(UI.iconNames(), ", "))
+    local wn = setC:SubTab("Window")
+    wn:Section("Window controls")
+    wn:Button("Reset size and position", "refresh", "", function()
         main.Size = UDim2.fromOffset(WIN_W, WIN_H)
         main.Position = DEFAULT_POS
         savedPos = DEFAULT_POS
         refreshScale()
     end)
-    wn:Button("Выгрузить скрипт", "power", "", function() unload() end)
-    local pv = setC:SubTab("Приватность")
-    pv:Section("Профиль")
-    pv:Toggle("Скрывать ник и аватар Roblox", "eyeoff", false, UI.setNickHidden)
+    wn:Button("Unload script", "power", "", function() unload() end)
+    local pv = setC:SubTab("Privacy")
+    pv:Section("Profile")
+    pv:Toggle("Hide Roblox name and avatar", "eyeoff", false, UI.setNickHidden)
 end
 
 -- ===== выгрузка =====
@@ -1512,14 +2064,17 @@ ENV.__YBI_HUB_UNLOAD = unload
 
 UI.dotMin.Activated:Connect(function() setOpen(false) end)
 UI.dotClose.Activated:Connect(unload)
-UI.selectCategory("Автофарм")
+UI.setLogo(USER.logo)
+Snow.setDensity(1)
+UI.selectCategory("Main")
 
 -- ===== главный цикл интерфейса (лёгкий) =====
-local elapsed, accUI, accFps, accScale, accInfo, frames, lowFps = 0, 0, 0, 0, 0, 0, 0
+local elapsed, accUI, accFps, accScale, accInfo, accStat, frames, lowFps = 0, 0, 0, 0, 0, 0, 0, 0
+local lastStat = {}
 local lastFarmTxt, lastRecTxt, lastScanTxt, lastRecList = "", "", "", ""
 track(RunService.Heartbeat:Connect(function(dt)
     if unloaded then return end
-    elapsed += dt accUI += dt accFps += dt accScale += dt accInfo += dt
+    elapsed += dt accUI += dt accFps += dt accScale += dt accInfo += dt accStat += dt
     frames += 1
 
     if accUI >= 1 / 15 then
@@ -1528,13 +2083,7 @@ track(RunService.Heartbeat:Connect(function(dt)
         if isOpen and Anim.full then
             borderGrad.Rotation = (borderGrad.Rotation + 60 * step) % 360
             pillGrad.Rotation = (pillGrad.Rotation + 100 * step) % 360
-            if petalsOn then
-                for _, p in ipairs(petals) do
-                    p.y += p.sp * step
-                    if p.y > 1.05 then p.y = -0.05 end
-                    p.f.Position = UDim2.fromScale(math.clamp(p.x + math.sin(elapsed * 1.4 + p.ph) * p.amp, 0, 0.98), p.y)
-                end
-            end
+            Snow.step(step, elapsed)
         end
     end
     if accScale >= 1 then accScale = 0 refreshScale() end
@@ -1550,20 +2099,31 @@ track(RunService.Heartbeat:Connect(function(dt)
         if Farm.scanText ~= lastScanTxt then lastScanTxt = Farm.scanText scanInfo.SetText(Farm.scanText) end
     end
 
+    if accStat >= 1 and isOpen then
+        accStat = 0
+        local function upd(i, ctl, text)
+            if lastStat[i] ~= text then lastStat[i] = text ctl.SetText(text) end
+        end
+        upd(1, statUser, Stat.user())
+        upd(2, statInj, Stat.inj())
+        upd(3, statGame, Stat.game())
+        upd(4, statLive, Stat.live())
+    end
+
     if accFps >= 0.5 then
         local fps = frames / accFps
         frames, accFps = 0, 0
         local col = fps >= 45 and Color3.fromRGB(80, 225, 140) or (fps >= 25 and Color3.fromRGB(255, 200, 80) or Color3.fromRGB(255, 100, 100))
         local pingMs
         pcall(function() pingMs = math.floor(game:GetService("Stats").Network.ServerStatsItem["Data Ping"]:GetValue() + 0.5) end)
+        Farm.fps, Farm.ping = fps, pingMs
         UI.setStatus(string.format("%d fps  |  %s  |  %s", math.floor(fps + 0.5), pingMs and (pingMs .. " ms") or "— ms", FarmConfig.Enabled and ("farm: " .. Farm.runs) or "farm: off"), col)
         if Anim.full and fps < 18 then
             lowFps += 1
             if lowFps >= 6 then
                 Anim.full = false
-                petalsOn = false
-                for _, p in ipairs(petals) do p.f.Visible = false end
-                UI.toast("Низкий FPS → включён Lite-режим")
+                Snow.setEnabled(false)
+                UI.toast("Low FPS: Lite mode enabled")
             end
         else
             lowFps = 0
@@ -1574,4 +2134,4 @@ end))
 -- первое открытие: окно «вылетает» из кнопки
 main.Visible = false
 setOpen(true)
-UI.toast("YBI HUB загружен • RightShift — меню")
+UI.toast("YBI HUB loaded • RightShift toggles the menu")
