@@ -1,19 +1,16 @@
-
--- ===== USER SETTINGS (edit here or in the menu: Settings > Icons) =====local LOGO_ASSET_ID = ""        -- your logo rbxassetid (digits only; must be an Image asset ID, not a Decal)local CUSTOM_ICON_IDS = {}      -- custom icons by name, e.g. {rocket = 123456789, settings = 987654321}local USER_FILE = "YBI_HUB_settings.json"local USER = {logo = LOGO_ASSET_ID, icons = {}}
+local CUSTOM_ICON_IDS = {}      -- custom icons by name, e.g. {rocket = 123456789, settings = 987654321}
+local USER_FILE = "YBI_HUB_settings.json"
+local USER = {icons = {}}
 pcall(function()
     if type(isfile) == "function" and type(readfile) == "function" and isfile(USER_FILE) then
         local data = game:GetService("HttpService"):JSONDecode(readfile(USER_FILE))
-        if type(data) == "table" then
-            if type(data.logo) == "string" and data.logo ~= "" then USER.logo = data.logo end
-            if type(data.icons) == "table" then
-                for k, v in pairs(data.icons) do
-                    if type(k) == "string" and tostring(v):match("^%d+$") then USER.icons[k] = tostring(v) end
-                end
+        if type(data) == "table" and type(data.icons) == "table" then
+            for k, v in pairs(data.icons) do
+                if type(k) == "string" and tostring(v):match("^%d+$") then USER.icons[k] = tostring(v) end
             end
         end
     end
 end)
-if LOGO_ASSET_ID ~= "" then USER.logo = LOGO_ASSET_ID end
 for k, v in pairs(CUSTOM_ICON_IDS) do USER.icons[k] = tostring(v) end
 
 local Players = game:GetService("Players")
@@ -29,7 +26,6 @@ if not player then
     player = Players.LocalPlayer
 end
 
--- ===== окружение исполнителя =====
 local ENV = _G
 pcall(function() if type(getgenv) == "function" then ENV = getgenv() end end)
 if type(ENV.__YBI_HUB_UNLOAD) == "function" then pcall(ENV.__YBI_HUB_UNLOAD) end
@@ -47,7 +43,6 @@ local conns = {}
 local function track(c) conns[#conns + 1] = c return c end
 local unloaded = false
 
--- ===== GUI-контейнер =====
 local GUI_NAME = "YBI_HUB_OPT"
 local function guiParents()
     local list = {}
@@ -91,7 +86,6 @@ do
 end
 
 
--- ===== тема =====
 local Themes = {
     ["Winter"] = {
         bg = Color3.fromRGB(13, 25, 42), bg2 = Color3.fromRGB(8, 16, 30),
@@ -153,7 +147,6 @@ local function applyTheme(name)
     for _, fn in ipairs(themeFns) do pcall(fn) end
 end
 
--- ===== мелкие помощники =====
 local function new(class, props, parent)
     local o = Instance.new(class)
     for k, v in pairs(props) do o[k] = v end
@@ -165,16 +158,20 @@ local function strokeOf(p, th, tr, col)
     return new("UIStroke", {Thickness = th or 1, Transparency = tr or 0.88, Color = col or Color3.new(1, 1, 1),
         ApplyStrokeMode = Enum.ApplyStrokeMode.Border}, p)
 end
+
+local tiCache = {}
 local function tw(o, t, props)
     if t <= 0 then for k, v in pairs(props) do o[k] = v end return end
-    TweenService:Create(o, TweenInfo.new(t, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), props):Play()
+    local ti = tiCache[t]
+    if not ti then
+        ti = TweenInfo.new(t, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+        tiCache[t] = ti
+    end
+    TweenService:Create(o, ti, props):Play()
 end
 local function setd(o, prop, v) if o[prop] ~= v then o[prop] = v end end -- запись только при изменении
 
 local CARD_H = IS_TOUCH and 48 or 44
-
-
--- ===== UI в стиле Oxide: сайдбар-профиль, шапка с под-вкладками, панели строк, нижний док =====
 local WIN_W = IS_TOUCH and 620 or 800
 local WIN_H = IS_TOUCH and 350 or 470
 local LIM = {minW = 480, minH = 290, maxW = 980, maxH = 700}
@@ -182,7 +179,6 @@ local userScale, animating = 1, false
 local Anim = {full = true}
 local UI = {compact = IS_TOUCH, columns = IS_TOUCH and 1 or 2}
 
--- ===== иконки: Lucide по rbxassetid (ID из Fluent/src/Icons.lua), запасные символы, свои ID =====
 local ICON_IDS = {
     home = 10723407389, crosshair = 10709818534, target = 10734977012, eye = 10723346959, eyeoff = 10723346871, settings = 10734950309,
     user = 10747373176, users = 10747373426, shield = 10734951847, skull = 10734962068, swords = 10734975692, sword = 10734975486,
@@ -197,14 +193,14 @@ local ICON_IDS = {
     toggle = 10734985040, trash = 10747362393, save = 10734941499, zap = 10723345749, maximize = 10734886496, image = 10723415040,
 }
 local ICON_FALLBACK = {
-    home = "⌂", crosshair = "⌖", target = "◎", eye = "◉", eyeoff = "◌", settings = "⚙", user = "☺", users = "☻", shield = "⛨",
-    skull = "☠", swords = "⚔", sword = "†", sliders = "☰", snowflake = "❄", palette = "✎", gauge = "◔", wrench = "⚒", grab = "✋",
-    activity = "∿", ghost = "◍", tornado = "@", bomb = "✹", terminal = ">_", bug = "✱", search = "⌕", scan = "▣", move = "✥",
-    pointer = "➤", power = "⏻", timer = "◷", rocket = "➶", wifi = "≋", ruler = "↔", lock = "⚿", check = "✔", close = "✕",
-    refresh = "↻", hand = "✋", flame = "♨", layers = "≡", dashboard = "▦", locate = "◎", crown = "♛", wand = "✦", mouse = "◗",
-    cpu = "▤", focus = "◉", trending = "↗", person = "☃", brick = "▥", pin = "⚑", dices = "⚀", arrowdown = "↓", arrowright = "→",
-    keyboard = "⌨", info = "ℹ", bell = "♪", monitor = "▭", phone = "▯", tag = "⚐", toggle = "◐", trash = "✖", save = "▼",
-    zap = "ϟ", maximize = "⛶", image = "▨",
+    home = "🏠", crosshair = "🎯", target = "🎯", eye = "👁", eyeoff = "🙈", settings = "⚙", user = "👤", users = "👥", shield = "🛡",
+    skull = "💀", swords = "⚔", sword = "🗡", sliders = "🎚", snowflake = "❄", palette = "🎨", gauge = "⏱", wrench = "🔧", grab = "✋",
+    activity = "📈", ghost = "👻", tornado = "🌪", bomb = "💥", terminal = "⌨", bug = "🐞", search = "🔎", scan = "🔍", move = "✥",
+    pointer = "🖱", power = "⏻", timer = "⏱", rocket = "🚀", wifi = "📶", ruler = "📏", lock = "🔒", check = "✔", close = "✕",
+    refresh = "↻", hand = "✋", flame = "🔥", layers = "☰", dashboard = "▦", locate = "📍", crown = "👑", wand = "✦", mouse = "🖱",
+    cpu = "⚙", focus = "🎯", trending = "📈", person = "🏃", brick = "🧱", pin = "📌", dices = "🎲", arrowdown = "⬇", arrowright = "➡",
+    keyboard = "⌨", info = "ℹ", bell = "🔔", monitor = "🖥", phone = "📱", tag = "🏷", toggle = "◐", trash = "🗑", save = "💾",
+    zap = "⚡", maximize = "⛶", image = "🖼",
 }
 local ICON_DEFAULT = {}
 for k, v in pairs(ICON_IDS) do ICON_DEFAULT[k] = v end
@@ -221,19 +217,25 @@ local function applyIcon(e)
     e.fb.Visible = not useImage
     e.fb.Text = ICON_FALLBACK[e.name] or "•"
 end
+local ContentProvider = game:GetService("ContentProvider")
 local function watchLoad(e)
     e.token = (e.token or 0) + 1
     local tok = e.token
+    local img = e.img
     task.spawn(function()
-        local t0 = os.clock()
-        while e.img.Parent and e.token == tok and e.img.Image ~= "" and not e.img.IsLoaded and os.clock() - t0 < 4 do task.wait(0.25) end
-        if e.img.Parent and e.token == tok and e.img.Image ~= "" and not e.img.IsLoaded then
+        local ok, status = pcall(function()
+            local result
+            ContentProvider:PreloadAsync({img}, function(_, fetchStatus) result = fetchStatus end)
+            return result
+        end)
+        if e.token ~= tok or not img.Parent then return end
+        if not ok or status ~= Enum.AssetFetchStatus.Success then
             e.failed = true
             applyIcon(e)
         end
     end)
 end
--- ImageLabel с запасным символом: если ассет не загрузился за ~4 с или включён режим «Symbols», показывается глиф
+
 local function makeIcon(parent, name, px, props)
     local p = {BackgroundTransparency = 1, Size = UDim2.fromOffset(px, px), Image = "", ImageColor3 = Color3.new(1, 1, 1), ScaleType = Enum.ScaleType.Fit}
     if props then for k, v in pairs(props) do p[k] = v end end
@@ -245,7 +247,8 @@ local function makeIcon(parent, name, px, props)
     local e = {img = img, fb = fb, name = name}
     iconReg[#iconReg + 1] = e
     applyIcon(e)
-    watchLoad(e)
+    
+    if Icons.mode == "Assets" then watchLoad(e) end
     return img
 end
 
@@ -257,7 +260,7 @@ function UI.setIconMode(mode)
         if mode == "Assets" then watchLoad(e) end
     end
 end
--- заменить иконку по имени на свой rbxassetid (digits=nil → вернуть стандартную)
+
 function UI.overrideIcon(name, idText)
     if not ICON_FALLBACK[name] then return false, "Unknown icon name" end
     local d = digitsOf(idText)
@@ -281,7 +284,7 @@ end
 function UI.saveSettings()
     if type(writefile) ~= "function" then return false end
     local ok = pcall(function()
-        writefile(USER_FILE, game:GetService("HttpService"):JSONEncode({logo = USER.logo or "", icons = USER.icons}))
+        writefile(USER_FILE, game:GetService("HttpService"):JSONEncode({icons = USER.icons}))
     end)
     return ok
 end
@@ -333,7 +336,6 @@ local function refreshScale()
 end
 refreshScale()
 
--- ===== снег: фоновые слои + всплески при переключении вкладок =====
 local Snow = {on = true, layers = {}, density = 1, burstOn = true}
 local function newFlake(parent, size, z, transp)
     return new("ImageLabel", {AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Size = UDim2.fromOffset(size, size), Image = assetUrl(ICON_IDS.snowflake) or "",
@@ -380,7 +382,6 @@ function Snow.setEnabled(on)
     for _, L in ipairs(Snow.layers) do L.holder.Visible = on end
 end
 
--- пул снежинок для всплесков (твины, без покадрового Lua)
 local burst = {pool = {}, tok = {}, idx = 0}
 for i = 1, 30 do
     local f = newFlake(main, 10, 29, 0.05)
@@ -421,11 +422,9 @@ local function localCenter(obj)
     return c.X, c.Y
 end
 
--- фоновый снег окна: дальний (мелкий) и ближний (крупный, едва заметный)
 Snow.layer(main, IS_TOUCH and 10 or 18, 3, 5, 11, 0.55, 0.85, 1.0)
 Snow.layer(main, IS_TOUCH and 3 or 6, 28, 10, 18, 0.86, 0.94, 1.5)
 
--- плавное появление строк: исходные прозрачности кешируются один раз
 local origT = setmetatable({}, {__mode = "k"})
 local function gather(root)
     local list = {}
@@ -516,20 +515,22 @@ do
     end)
     Snow.layer(sidebar, IS_TOUCH and 4 or 7, 5, 5, 11, 0.5, 0.82, 1.0)
 
-    local logoBox = new("Frame", {Position = UDim2.fromOffset(12, 14), Size = UDim2.fromOffset(40, 40), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 7}, sidebar)
-    corner(logoBox, 12)
-    local logoGrad = new("UIGradient", {Rotation = 45}, logoBox)
-    reg(function() logoGrad.Color = ColorSequence.new(T.accent, T.accent2) end)
-    strokeOf(logoBox, 1, 0.55)
-    local logoIcon = makeIcon(logoBox, "snowflake", 22, {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 8})
-    local logoImg = new("ImageLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = "", ScaleType = Enum.ScaleType.Crop, Visible = false, ZIndex = 9}, logoBox)
-    corner(logoImg, 12)
-
-    local titleLbl = new("TextLabel", {Position = UDim2.fromOffset(62, 16), Size = UDim2.new(1, -100, 0, 18), BackgroundTransparency = 1, Text = "YBI HUB",
-        Font = Enum.Font.GothamBlack, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7}, sidebar)
-    local subLbl = new("TextLabel", {Position = UDim2.fromOffset(62, 35), Size = UDim2.new(1, -100, 0, 14), BackgroundTransparency = 1, Text = "BUILD A BOAT • WINTER",
+    local FESTIVE_RED, FESTIVE_GOLD, FESTIVE_GREEN = Color3.fromRGB(232, 58, 68), Color3.fromRGB(255, 201, 92), Color3.fromRGB(70, 181, 101)
+    local wordmark = new("TextLabel", {Position = UDim2.fromOffset(14, 12), Size = UDim2.new(1, -24, 0, 26), BackgroundTransparency = 1, Text = "🎄 YBI HUB",
+        Font = Enum.Font.GothamBlack, TextSize = 19, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7}, sidebar)
+    local wordmarkGrad = new("UIGradient", {Rotation = 10}, wordmark)
+    UI.wordmarkGrad = wordmarkGrad
+    wordmarkGrad.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, FESTIVE_RED), ColorSequenceKeypoint.new(0.5, FESTIVE_GOLD), ColorSequenceKeypoint.new(1, FESTIVE_GREEN),
+    })
+    local wordmarkStroke = new("UIStroke", {Thickness = 1, Transparency = 0.65, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual}, wordmark)
+    reg(function() wordmarkStroke.Color = T.bg2 end)
+    local subLbl = new("TextLabel", {Position = UDim2.fromOffset(15, 36), Size = UDim2.new(1, -26, 0, 14), BackgroundTransparency = 1, Text = "BUILD A BOAT • NEW YEAR",
         Font = Enum.Font.GothamBold, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 7}, sidebar)
-    reg(function() titleLbl.TextColor3 = T.text subLbl.TextColor3 = T.accent2 end)
+    reg(function() subLbl.TextColor3 = T.accent2 end)
+    -- shown only when the sidebar is collapsed to its narrow, icon-only width
+    local compactMark = new("TextLabel", {Position = UDim2.fromOffset(15, 13), Size = UDim2.fromOffset(28, 28), BackgroundTransparency = 1, Text = "🎄",
+        Font = Enum.Font.GothamBlack, TextSize = 18, Visible = false, ZIndex = 7}, sidebar)
 
     local div = new("Frame", {Position = UDim2.fromOffset(14, 68), Size = UDim2.new(1, -28, 0, 1), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 6}, sidebar)
     local divGrad = new("UIGradient", {}, div)
@@ -540,7 +541,7 @@ do
     local caption = new("TextLabel", {Position = UDim2.fromOffset(18, 76), Size = UDim2.fromOffset(120, 14), BackgroundTransparency = 1, Text = "MENU",
         Font = Enum.Font.GothamBlack, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7}, sidebar)
     reg(function() caption.TextColor3 = T.muted end)
-    expandedOnly[#expandedOnly + 1] = titleLbl
+    expandedOnly[#expandedOnly + 1] = wordmark
     expandedOnly[#expandedOnly + 1] = subLbl
     expandedOnly[#expandedOnly + 1] = caption
 
@@ -564,7 +565,6 @@ do
     corner(chev, 11)
     reg(function() chev.TextColor3 = T.text end)
 
-    -- профиль внизу панели
     local profile = new("Frame", {AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 8, 1, -10), Size = UDim2.new(1, -16, 0, 52), BackgroundColor3 = Color3.new(1, 1, 1),
         BackgroundTransparency = 0.88, BorderSizePixel = 0, ZIndex = 6}, sidebar)
     corner(profile, 14)
@@ -597,38 +597,13 @@ do
         userLbl.Text = h and "@hidden" or ("@" .. player.Name)
         avatar.Image = h and "" or avatarUrl
     end
-
-    -- логотип: свободный rbxassetid
-    local logoTok = 0
-    function UI.setLogo(idText)
-        local d = digitsOf(idText)
-        logoTok += 1
-        local tok = logoTok
-        if not d then
-            logoImg.Visible, logoImg.Image, logoIcon.Visible = false, "", true
-            return true
-        end
-        logoImg.Image = "rbxassetid://" .. d
-        logoImg.Visible, logoIcon.Visible = true, false
-        task.spawn(function()
-            local t0 = os.clock()
-            while logoTok == tok and logoImg.Parent and not logoImg.IsLoaded and os.clock() - t0 < 6 do task.wait(0.25) end
-            if logoTok == tok and logoImg.Parent and not logoImg.IsLoaded then
-                logoImg.Visible, logoImg.Image, logoIcon.Visible = false, "", true
-                UI.toast("Logo failed to load: use the ID of an Image asset available to your account")
-            end
-        end)
-        return true
-    end
-
-    -- подсказка к иконке (только в узком режиме)
+    
     local tip = new("TextLabel", {Size = UDim2.fromOffset(0, 24), AutomaticSize = Enum.AutomaticSize.X, Visible = false, Font = Enum.Font.GothamSemibold, TextSize = 11, ZIndex = 60}, main)
     new("UIPadding", {PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10)}, tip)
     corner(tip, 8)
     strokeOf(tip, 1, 0.8)
     reg(function() tip.BackgroundColor3 = T.card2 tip.TextColor3 = T.text end)
 
-    -- ---------- контент: поиск, под-вкладки, страницы ----------
     local content = new("Frame", {Name = "Content", Position = UDim2.fromOffset(cx, 0), Size = UDim2.new(1, -cx - OP, 1, 0),
         BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 4}, main)
     local dragZone = new("Frame", {Size = UDim2.new(1, -60, 0, 52), BackgroundTransparency = 1, ZIndex = 3}, content)
@@ -649,7 +624,6 @@ do
     local subBar = new("Frame", {Position = UDim2.fromOffset(0, 50), Size = UDim2.new(1, 0, 0, 28), BackgroundTransparency = 1, ZIndex = 5}, content)
     local pagesHolder = new("Frame", {Position = UDim2.fromOffset(0, HEAD_H), Size = UDim2.new(1, 0, 1, -HEAD_H - GRIP_H), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 4}, content)
 
-    -- кнопки окна
     local function dot(color, rightOff, glyph)
         local b = new("TextButton", {AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, rightOff, 0, 16), Size = UDim2.fromOffset(13, 13), BackgroundColor3 = color,
             Text = "", Font = Enum.Font.GothamBlack, TextSize = 9, TextColor3 = Color3.fromRGB(40, 20, 20), AutoButtonColor = false, ZIndex = 30}, main)
@@ -662,7 +636,6 @@ do
     UI.dotMin = dot(Color3.fromRGB(255, 189, 68), -OP - 22, "–")
     UI.header, UI.sidebar = dragZone, sidebar
 
-    -- ручка ресайза: три точки по диагонали в нижнем поле окна (не поверх контента)
     local grip = new("TextButton", {AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -8, 1, -4), Size = UDim2.fromOffset(24, 24), BackgroundTransparency = 1,
         Text = "", AutoButtonColor = false, ZIndex = 30}, main)
     for i = 1, 3 do
@@ -680,7 +653,6 @@ do
     reg(function() gd1.BackgroundColor3 = T.muted end)
     UI.resizeBtn = grip
 
-    -- ---------- тост ----------
     local toastF = new("Frame", {AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 0), Size = UDim2.fromOffset(0, 32), AutomaticSize = Enum.AutomaticSize.X,
         BackgroundTransparency = 1, Visible = false, ZIndex = 50}, content)
     new("UIPadding", {PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14)}, toastF)
@@ -708,7 +680,6 @@ do
         end)
     end
 
-    -- ---------- статус-пилюля внизу экрана ----------
     local statusPill = new("Frame", {AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.fromOffset(0, 26), AutomaticSize = Enum.AutomaticSize.X,
         BorderSizePixel = 0, ZIndex = 25}, gui)
     new("UIPadding", {PaddingLeft = UDim.new(0, 24), PaddingRight = UDim.new(0, 12)}, statusPill)
@@ -726,7 +697,65 @@ do
         if color then statusDot.BackgroundColor3 = color end
     end
 
-    -- ---------- категории и под-вкладки ----------
+    local Dropdown = {open = nil}
+    local ddLayer = new("Frame", {Name = "DropdownLayer", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, ZIndex = 100}, gui)
+    local ddCatcher = new("TextButton", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 100}, ddLayer)
+    local ddPanel = new("Frame", {BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ClipsDescendants = true, ZIndex = 101}, ddLayer)
+    corner(ddPanel, 12)
+    local ddStroke = strokeOf(ddPanel, 1, 0.7)
+    reg(function() ddPanel.BackgroundColor3 = T.card2 ddStroke.Color = T.accent end)
+    local ddList = new("ScrollingFrame", {Position = UDim2.fromOffset(4, 4), Size = UDim2.new(1, -8, 1, -8), BackgroundTransparency = 1, BorderSizePixel = 0,
+        ScrollBarThickness = 4, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ZIndex = 102}, ddPanel)
+    reg(function() ddList.ScrollBarImageColor3 = T.accent end)
+    new("UIListLayout", {Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder}, ddList)
+
+    function Dropdown.close()
+        if not Dropdown.open then return end
+        local arrow = Dropdown.open.arrow
+        Dropdown.open = nil
+        ddLayer.Visible = false
+        if arrow then tw(arrow, 0.12, {Rotation = 0}) end
+    end
+    ddCatcher.Activated:Connect(Dropdown.close)
+    UI.closeDropdown = Dropdown.close
+
+    function Dropdown.openFor(chip, arrow, options, selected, onPick)
+        if Dropdown.open and Dropdown.open.chip == chip then Dropdown.close() return end
+        Dropdown.close()
+        for _, c in ipairs(ddList:GetChildren()) do
+            if c:IsA("GuiObject") then c:Destroy() end
+        end
+        local rowH, maxVisible = 30, 6
+        local h = math.min(#options, maxVisible) * (rowH + 2) + 8
+        local w = math.max(chip.AbsoluteSize.X, 150)
+        local pos, size = chip.AbsolutePosition, chip.AbsoluteSize
+        local cam = Workspace.CurrentCamera
+        local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
+        local x = math.clamp(pos.X + size.X - w, 4, math.max(vp.X - w - 4, 4))
+        local y = pos.Y + size.Y + 6
+        if y + h > vp.Y - 8 then y = math.max(pos.Y - h - 6, 4) end
+        ddPanel.Position = UDim2.fromOffset(x, y)
+        ddPanel.Size = UDim2.fromOffset(w, h)
+        for i, opt in ipairs(options) do
+            local r = new("TextButton", {Size = UDim2.new(1, 0, 0, rowH), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, LayoutOrder = i, ZIndex = 103}, ddList)
+            corner(r, 8)
+            local sel = (opt == selected)
+            local lbl = new("TextLabel", {Position = UDim2.fromOffset(10, 0), Size = UDim2.new(1, -32, 1, 0), BackgroundTransparency = 1, Text = opt,
+                Font = sel and Enum.Font.GothamBold or Enum.Font.GothamMedium, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 104}, r)
+            local mark = new("TextLabel", {AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(16, 16), BackgroundTransparency = 1,
+                Text = "✓", Font = Enum.Font.GothamBold, TextSize = 13, Visible = sel, ZIndex = 104}, r)
+            reg(function() lbl.TextColor3 = sel and T.accent3 or T.text mark.TextColor3 = T.accent3 end)
+            r.MouseEnter:Connect(function() tw(r, 0.1, {BackgroundTransparency = 0.85}) end)
+            r.MouseLeave:Connect(function() tw(r, 0.12, {BackgroundTransparency = 1}) end)
+            r.Activated:Connect(function() onPick(opt) Dropdown.close() end)
+        end
+        Dropdown.open = {chip = chip, arrow = arrow}
+        ddLayer.Visible = true
+        if arrow then tw(arrow, 0.12, {Rotation = 180}) end
+    end
+
+    -- noPad lets a caller (e.g. Cycle) add its own single UIPadding afterwards instead of getting
+    -- this default one too — a second UIPadding on the same button was the "pill" layout bug.
     local Page = {}
     Page.__index = Page
 
@@ -776,6 +805,7 @@ do
 
     local function selectSub(c, s, animate)
         if c.activeSub == s then return end
+        Dropdown.close()
         local prev = c.activeSub
         c.activeSub = s
         if prev then prev.page.frame.Visible = false end
@@ -797,6 +827,7 @@ do
     function UI.selectCategory(name)
         local c = cats[name]
         if not c or name == activeCat then return end
+        Dropdown.close()
         local prev = activeCat
         activeCat = name
         if prev and cats[prev] then
@@ -887,7 +918,6 @@ do
         end
     end
 
-    -- ---------- широкая / узкая боковая панель ----------
     local function layoutSidebar(exp, animate)
         expanded = exp
         UI.sidebarExpanded = exp
@@ -898,7 +928,7 @@ do
         TweenService:Create(content, info, {Position = UDim2.fromOffset(nx, 0), Size = UDim2.new(1, -nx - OP, 1, 0)}):Play()
         for _, o in ipairs(expandedOnly) do o.Visible = exp end
         for _, c in pairs(cats) do c.rIcon.Position = UDim2.new(0, exp and 15 or 12, 0.5, 0) end
-        logoBox.Position = exp and UDim2.fromOffset(12, 14) or UDim2.fromOffset(9, 14)
+        compactMark.Visible = not exp
         avatar.Position = exp and UDim2.fromOffset(9, 9) or UDim2.fromOffset(4, 9)
         div.Position = exp and UDim2.fromOffset(14, 68) or UDim2.fromOffset(8, 90)
         div.Size = exp and UDim2.new(1, -28, 0, 1) or UDim2.new(1, -16, 0, 1)
@@ -910,8 +940,8 @@ do
     function UI.setSidebar(exp) layoutSidebar(exp, true) end
     chev.Activated:Connect(function() layoutSidebar(not expanded, true) end)
     layoutSidebar(true, false)
-
-    -- ---------- строки ----------
+    
+    
     function Page:Section(title)
         self.n += 1
         local idx = #self.panels + 1
@@ -1095,38 +1125,48 @@ do
         return ctl
     end
 
-    local function chip(inner, text, width)
+
+    local function chip(inner, text, width, noPad)
         local b = new("TextButton", {AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(width or 0, 26),
             AutomaticSize = width and Enum.AutomaticSize.None or Enum.AutomaticSize.X, Text = text, Font = Enum.Font.GothamBold, TextSize = 11, AutoButtonColor = false,
             ClipsDescendants = true, ZIndex = 9}, inner)
-        if not width then new("UIPadding", {PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12)}, b) end
+        if not width and not noPad then new("UIPadding", {PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12)}, b) end
         corner(b, 13)
         return b
     end
 
     function Page:Cycle(text, iconName, options, default, cb)
         local inner = self:_row(CARD_H)
-        rowLabel(inner, text, 160, iconName)
+        rowLabel(inner, text, 170, iconName)
         local idx = table.find(options, default) or 1
-        local b = chip(inner, options[idx] .. "  ≡")
-        reg(function() b.BackgroundColor3 = T.card2 b.TextColor3 = T.accent3 end)
-        local function show()
-            b.Text = options[idx] .. "  ≡"
-            if Anim.full then b.TextTransparency = 1 tw(b, 0.14, {TextTransparency = 0}) end
+        -- fixed width, not AutomaticSize: the button's own .Text stays "" (the real text lives in the
+        -- child label below), so AutomaticSize.X against an empty string collapsed the chip to near
+        -- zero width and hid whatever option was selected — that was the "doesn't show what I picked" bug.
+        local chipW = IS_TOUCH and 168 or 150
+        local b = chip(inner, "", chipW, true)
+        new("UIPadding", {PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 26)}, b)
+        local lbl = new("TextLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = options[idx], Font = Enum.Font.GothamBold, TextSize = 11,
+            TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 9}, b)
+        local arrow = new("TextLabel", {AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(12, 12), BackgroundTransparency = 1,
+            Text = "⌄", Font = Enum.Font.GothamBold, TextSize = 13, ZIndex = 9}, b)
+        reg(function() b.BackgroundColor3 = T.card2 lbl.TextColor3 = T.accent3 arrow.TextColor3 = T.accent3 end)
+        local function show(animate)
+            lbl.Text = options[idx]
+            if animate and Anim.full then lbl.TextTransparency = 1 tw(lbl, 0.14, {TextTransparency = 0}) end
         end
         local ctl = {}
         function ctl.Set(v, silent)
             local i = table.find(options, v)
             if not i then return end
             idx = i
-            show()
+            show(not silent)
             if not silent then pcall(cb, options[idx]) end
         end
         function ctl.Get() return options[idx] end
         b.Activated:Connect(function()
-            idx = idx % #options + 1
-            show()
-            pcall(cb, options[idx])
+            Dropdown.openFor(b, arrow, options, options[idx], function(opt)
+                ctl.Set(opt)
+            end)
         end)
         return ctl
     end
@@ -1156,13 +1196,13 @@ do
     end
 
 end
--- ===== плавающая кнопка, открытие/сворачивание, перетаскивание, ресайз =====
+
 local isOpen, resizing = false, false
 local openTok = 0
 local DEFAULT_POS = UDim2.fromScale(0.5, 0.5)
 local savedPos = DEFAULT_POS
 
-local pill = new("TextButton", {Position = UDim2.fromScale(0.03, 0.14), Size = UDim2.fromOffset(84, 34), Text = "❄ YBI",
+local pill = new("TextButton", {Position = UDim2.fromScale(0.03, 0.14), Size = UDim2.fromOffset(84, 34), Text = "† YBI",
     Font = Enum.Font.GothamBlack, TextSize = 13, AutoButtonColor = false, ZIndex = 20}, gui)
 corner(pill, 17)
 local pillStroke = strokeOf(pill, 1.5, 0.2)
@@ -1177,6 +1217,7 @@ end
 
 local function setOpen(open)
     if open == isOpen then return end
+    if UI.closeDropdown then UI.closeDropdown() end
     isOpen = open
     openTok += 1
     local tok = openTok
@@ -1238,6 +1279,7 @@ local function dragWindow(handle)
     handle.InputBegan:Connect(function(i)
         if resizing or animating then return end
         if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+            if UI.closeDropdown then UI.closeDropdown() end
             dragging, startIn = true, i.Position
             startPos = Vector2.new(main.Position.X.Scale, main.Position.Y.Scale)
         end
@@ -1263,6 +1305,7 @@ do
     local startIn, startSize, startPos
     UI.resizeBtn.InputBegan:Connect(function(i)
         if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+            if UI.closeDropdown then UI.closeDropdown() end
             resizing, startIn = true, i.Position
             startSize = Vector2.new(main.Size.X.Offset, main.Size.Y.Offset)
             startPos = Vector2.new(main.Position.X.Scale, main.Position.Y.Scale)
@@ -1295,21 +1338,40 @@ local unload
 
 
 -- ===== Build A Boat For Treasure: auto farm =====
--- Происхождение путей по умолчанию (НЕ измерено на текущей версии игры; проверяется в рантайме):
---   Workspace.BoatStages.NormalStages.CaveStage1..10.DarknessPart  и  ...NormalStages.TheEnd.GoldenChest.Trigger
---   источники: публичные скрипты (Stefanuk12/ROBLOX, lilmond/BABFT_Autofarm, xenoscripts/bloxscript4you).
--- Паузы: этап ≈ 2 с (lilmond: 20 × 0.1 с), между забегами 5 с (Stefanuk12). Остальное — настраиваемые значения без калибровки.
+-- Default-path origin (NOT measured on the current game build; verified at runtime):
+--   Workspace.BoatStages.NormalStages.CaveStage1..10.DarknessPart  and  ...NormalStages.TheEnd.GoldenChest.Trigger
+--   sources: public scripts (Stefanuk12/ROBLOX, lilmond/BABFT_Autofarm, xenoscripts/bloxscript4you).
+-- Pacing: the loop now runs on Heartbeat instead of fixed task.wait() polling, and the chest hold exits
+-- the moment the gold value changes instead of always waiting the full duration. Speed/AutoTune values
+-- below are starting points I chose, not measured on this build; AutoTune adapts them from what it observes.
 local HttpService = game:GetService("HttpService")
 
 local function disconnectAllList(list)
     for i = #list, 1, -1 do pcall(function() list[i]:Disconnect() end) list[i] = nil end
 end
 
-local FarmConfig = {
-    Enabled = false, Source = "Auto", Move = "Teleport", GlideSpeed = 140,
-    StageDwell = 2.0, HoldStep = 0.1, ChestHold = 30, BetweenRuns = 5,
-    RespawnWait = 20, ForceReset = true, Jitter = 0.2, Noclip = true, AntiAfk = true,
+local SPEED_PROFILES = {
+    Safe = {dwell = 1.6, chestHold = 20, between = 4.0, glide = 140},
+    Normal = {dwell = 1.0, chestHold = 14, between = 2.5, glide = 200},
+    Fast = {dwell = 0.6, chestHold = 9, between = 1.2, glide = 280},
+    Turbo = {dwell = 0.35, chestHold = 6, between = 0.5, glide = 380},
 }
+local FarmConfig = {
+    Enabled = false, Source = "Auto", Move = "Teleport", Speed = "Fast", AutoTune = true,
+    GlideSpeed = SPEED_PROFILES.Fast.glide,
+    StageDwell = SPEED_PROFILES.Fast.dwell, ChestHold = SPEED_PROFILES.Fast.chestHold, BetweenRuns = SPEED_PROFILES.Fast.between,
+    RespawnWait = 20, ForceReset = true, Jitter = 0.15, Noclip = true, AntiAfk = true,
+}
+-- adaptive per-stage timing used when AutoTune is on: shrinks after a successful run, grows back
+-- after a failed one, clamped to the chosen Speed profile as a floor/ceiling. This is a local heuristic,
+-- not a measurement of the game's real stage-advance timing, which I do not know.
+local Auto = {dwell = FarmConfig.StageDwell, lastResult = true}
+local function applySpeedProfile(name, resetAuto)
+    local p = SPEED_PROFILES[name]
+    if not p then return end
+    FarmConfig.StageDwell, FarmConfig.ChestHold, FarmConfig.BetweenRuns, FarmConfig.GlideSpeed = p.dwell, p.chestHold, p.between, p.glide
+    if resetAuto then Auto.dwell = p.dwell end
+end
 local Farm = {token = 0, runs = 0, state = "Off", note = nil, startT = 0, baseGold = nil, scanText = "No results yet", routeText = "Not checked"}
 local Recorded = {}
 local ROUTE_FILE = "YBI_BABFT_route.json"
@@ -1381,7 +1443,6 @@ do
         end
     end
 
-    -- ---------- значение золота (только чтение; ищем в leaderstats и среди значений игрока) ----------
     local function isNum(v) return v:IsA("IntValue") or v:IsA("NumberValue") end
     local function findGold()
         if goldVal and goldVal.Parent then return goldVal end
@@ -1409,7 +1470,6 @@ do
         return nil
     end
 
-    -- ---------- маршрут ----------
     local function resolveDefault()
         local route, missing = {}, {}
         local bs = Workspace:FindFirstChild("BoatStages")
@@ -1465,20 +1525,32 @@ do
         return #route > 0 and chest > 0
     end
 
-    -- ---------- движение ----------
-    local function holdAt(tok, entry, seconds)
+    -- Runs on Heartbeat (up to the game's frame rate) instead of a fixed task.wait(), so the hold is
+    -- only as long as the configured duration actually needs, not padded by a polling interval.
+    -- If earlyExitGold is set and AutoTune is on, the hold ends the instant the gold value changes
+    -- (meaning the server has already registered the pickup), instead of always waiting the ceiling.
+    local function holdAt(tok, entry, seconds, earlyExitGold)
         local t0 = os.clock()
-        repeat
-            if aborted(tok) then return false end
+        local startGold = nil
+        if earlyExitGold and FarmConfig.AutoTune then
+            local g = findGold()
+            startGold = g and g.Value or nil
+        end
+        while true do
+            if aborted(tok) then return false, false end
             local _, root = currentChar()
-            if not root then return false end
+            if not root then return false, false end
             local cf = cframeOf(entry)
-            if not cf then return false end
+            if not cf then return false, false end
             root.CFrame = cf
             root.AssemblyLinearVelocity = Vector3.zero
-            task.wait(FarmConfig.HoldStep)
-        until os.clock() - t0 >= seconds
-        return true
+            if startGold ~= nil then
+                local g = findGold()
+                if g and g.Value ~= startGold then return true, true end
+            end
+            if os.clock() - t0 >= seconds then return true, false end
+            RunService.Heartbeat:Wait()
+        end
     end
 
     local function glideTo(tok, entry)
@@ -1490,29 +1562,44 @@ do
             if not cf then return false end
             local delta = cf.Position - root.Position
             local dist = delta.Magnitude
-            if dist < 1.5 then return true end
+            if dist < 2 then return true end
             local dt = RunService.Heartbeat:Wait()
-            local step = math.min(dist, FarmConfig.GlideSpeed * dt)
+            local step = math.min(dist, FarmConfig.GlideSpeed * dt * 1.5)
             root.CFrame = CFrame.new(root.Position + delta.Unit * step) * (root.CFrame - root.CFrame.Position)
             root.AssemblyLinearVelocity = Vector3.zero
         end
     end
 
     local function runRoute(tok, route)
-        local reachedChest = false
+        local reachedChest, anyEarly = false, false
         for i, e in ipairs(route) do
-            Farm.state = string.format("%s (%d/%d)", e.label, i, #route)
+            Farm.state = string.format("%s (%d/%d)%s", e.label, i, #route, FarmConfig.AutoTune and string.format(" • dwell %.2fs", Auto.dwell) or "")
             if FarmConfig.Move == "Glide" and not glideTo(tok, e) then return false, reachedChest end
             if e.kind == "chest" then reachedChest = true end
-            local dwell = (e.kind == "chest") and FarmConfig.ChestHold or FarmConfig.StageDwell
-            if not holdAt(tok, e, rnd(dwell)) then return false, reachedChest end
+            local isChest = (e.kind == "chest")
+            local dwell = isChest and FarmConfig.ChestHold or (FarmConfig.AutoTune and Auto.dwell or FarmConfig.StageDwell)
+            local ok, early = holdAt(tok, e, rnd(dwell), isChest)
+            if not ok then return false, reachedChest end
+            if early then anyEarly = true end
         end
-        return true, reachedChest
+        return true, reachedChest, anyEarly
     end
 
     local function waitFor(tok, seconds)
         local t0 = os.clock()
-        while os.clock() - t0 < seconds and Farm.token == tok and not unloaded do task.wait(0.25) end
+        while os.clock() - t0 < seconds and Farm.token == tok and not unloaded do task.wait() end
+    end
+
+    -- waits for a new Character, event-driven instead of a 0.25s poll, so the farm resumes the instant
+    -- Roblox actually respawns the player rather than up to a quarter-second late.
+    local function waitRespawn(tok, oldCh, seconds)
+        local fired = false
+        local conn
+        conn = player.CharacterAdded:Connect(function() fired = true end)
+        local t0 = os.clock()
+        while not fired and os.clock() - t0 < seconds and player.Character == oldCh and Farm.token == tok and not unloaded do task.wait() end
+        conn:Disconnect()
+        return player.Character ~= oldCh
     end
 
     local function farmLoop(tok)
@@ -1522,7 +1609,7 @@ do
         while not aborted(tok) do
             if not currentChar() then
                 Farm.state = "Waiting for character"
-                task.wait(0.5)
+                task.wait(0.2)
             else
                 local route, note = Farm.buildRoute()
                 Farm.note = note
@@ -1535,25 +1622,40 @@ do
                     break
                 end
                 setNoclip(FarmConfig.Noclip)
-                local _, reached = runRoute(tok, route)
+                local ok, reachedPoint = runRoute(tok, route)
                 if aborted(tok) then break end
-                if reached then
+                -- reachedPoint only means the route LOOP got to the chest entry; it was set true before
+                -- the chest hold even started, so a death during that hold (ok == false) still reported
+                -- reachedPoint == true and was being counted as a win. That's why Turbo deaths kept
+                -- looking like successful runs to AutoTune instead of making it back off.
+                local success = ok and reachedPoint and currentChar() ~= nil
+                if success then
                     Farm.runs += 1
+                    if FarmConfig.AutoTune then
+                        Auto.dwell = math.max(SPEED_PROFILES[FarmConfig.Speed].dwell * 0.5, Auto.dwell * 0.88)
+                        Auto.lastResult = true
+                    end
                     local oldCh = player.Character
                     Farm.state = "Waiting for respawn"
-                    local t0 = os.clock()
-                    while os.clock() - t0 < FarmConfig.RespawnWait and player.Character == oldCh and Farm.token == tok and not unloaded do task.wait(0.25) end
-                    if player.Character == oldCh and FarmConfig.ForceReset and not aborted(tok) then
+                    local respawned = waitRespawn(tok, oldCh, FarmConfig.RespawnWait)
+                    if not respawned and player.Character == oldCh and FarmConfig.ForceReset and not aborted(tok) then
                         local _, _, hum = currentChar()
                         if hum then hum.Health = 0 end
-                        local t1 = os.clock()
-                        while os.clock() - t1 < 15 and player.Character == oldCh and Farm.token == tok and not unloaded do task.wait(0.25) end
+                        waitRespawn(tok, oldCh, 15)
                     end
                     Farm.state = "Pause between runs"
                     waitFor(tok, rnd(FarmConfig.BetweenRuns))
                 else
-                    Farm.state = "Run interrupted (character died?)"
-                    waitFor(tok, 1.5)
+                    if FarmConfig.AutoTune then
+                        Auto.dwell = math.min(SPEED_PROFILES[FarmConfig.Speed].dwell * 2.5, Auto.dwell * 1.35)
+                        Auto.lastResult = false
+                    end
+                    Farm.state = reachedPoint and "Run interrupted (died at/near the chest)" or "Run interrupted (character died?)"
+                    -- the character may already be dead here; wait for its own respawn instead of
+                    -- immediately teleporting a corpse on the next loop iteration
+                    local oldCh = player.Character
+                    if currentChar() == nil then waitRespawn(tok, oldCh, FarmConfig.RespawnWait) end
+                    waitFor(tok, 1.0)
                 end
             end
         end
@@ -1584,11 +1686,11 @@ do
             goldTxt = string.format("%s = <b>%s</b> (%s%s this farm session)", esc(g.Name), tostring(g.Value), delta >= 0 and "+" or "", tostring(delta))
         end
         local secs = FarmConfig.Enabled and (os.clock() - Farm.startT) or 0
-        return string.format("State: <b>%s</b>\nRuns: <b>%d</b> • Uptime: %d:%02d\n%s\nRoute: %s",
-            esc(Farm.state), Farm.runs, math.floor(secs / 60), math.floor(secs % 60), goldTxt, esc(Farm.routeText))
+        local tuneTxt = FarmConfig.AutoTune and string.format(" • AutoTune dwell: %.2fs", Auto.dwell) or ""
+        return string.format("State: <b>%s</b>\nRuns: <b>%d</b> • Uptime: %d:%02d%s\n%s\nRoute: %s",
+            esc(Farm.state), Farm.runs, math.floor(secs / 60), math.floor(secs % 60), tuneTxt, goldTxt, esc(Farm.routeText))
     end
 
-    -- ---------- запись маршрута ----------
     function Farm.record(kind)
         local _, root = currentChar()
         if not root then return false, "No character" end
@@ -1645,7 +1747,6 @@ do
         return true, route[i].label
     end
 
-    -- ---------- скан Workspace (только чтение, с паузами, чтобы не вешать клиент) ----------
     local scanBusy = false
     function Farm.scan(patternsText, done)
         if scanBusy then return end
@@ -1678,7 +1779,6 @@ do
 end
 Farm.setAntiAfk(FarmConfig.AntiAfk)
 
--- ===== status helpers (Main tab) =====
 local Stat = {}
 do
     local sessionStart = os.clock()
@@ -1739,10 +1839,17 @@ end
 -- Not a BABFT-specific remote exploit: this is the same technique used across most public Roblox fling
 -- scripts — abusing Roblox's own collision resolution by moving your HumanoidRootPart into another
 -- player's hitbox with a huge AssemblyLinearVelocity/AssemblyAngularVelocity, so the physics engine
--- "resolves" the overlap by launching one or both characters. No specific GitHub repo is credited because
--- this exact snippet isn't lifted from one; it is the common pattern (see e.g. the "Spin Fling" entries on
--- public script-dump sites). It is NOT reading or writing any BABFT remote, so it works the same in any game.
-local FlingConfig = {Enabled = false, Mode = "Nearest", TargetNick = "", Power = 95, Spin = true, ByeOnTouch = false}
+-- "resolves" the overlap by launching one or both characters. It does NOT read or write any BABFT remote,
+-- so the same logic works the same in any game.
+--
+-- This version folds in techniques from a public PUSH/SPIN fling script the user supplied (its own GUI
+-- was dropped; only the mechanics below are reused): Humanoid.PlatformStand while active so the character
+-- controller stops fighting the forced CFrame/velocity each frame, reduced self-collision (root/torso only)
+-- so your own limbs don't snag on the target, a velocity-lead term so a moving target is still tracked, a
+-- real BodyAngularVelocity constraint for Spin mode (enforced by the physics solver every step, not just
+-- once per Heartbeat), a temporary NaN FallenPartsDestroyHeight guard so extreme physics can't delete your
+-- own character, and auto-stop once the target's observed velocity/height suggests a launch happened.
+local FlingConfig = {Enabled = false, Mode = "Nearest", TargetNick = "", Power = 95, Spin = true, AutoStop = true}
 local Fling = {}
 
 do
@@ -1803,37 +1910,144 @@ do
         return best
     end
 
+    -- Ground truth about who actually gets thrown: Roblox gives each player's client physics authority
+    -- (network ownership) only over their OWN character. Our client can force our own HumanoidRootPart to
+    -- overlap the target's, but we have no authority to move the target's body — their own client (or the
+    -- server) owns that. So the overlap we create gets resolved almost entirely on OUR side: Roblox pushes
+    -- US out of the target, not them. I can't make a client-side script reliably throw someone else's
+    -- actual, server-replicated position — that would need authority this script doesn't have.
     local tok = 0
+    local saved = nil -- {cframe, walkSpeed, destroyHeight, collide = {[part] = bool}}
+    local spinConstraint = nil
+
+    local function cleanupBodyMovers(root)
+        if not root then return end
+        for _, obj in ipairs(root:GetChildren()) do
+            if obj:IsA("BodyAngularVelocity") or obj:IsA("BodyVelocity") or obj:IsA("BodyThrust") then obj:Destroy() end
+        end
+        spinConstraint = nil
+    end
+
+    local function restoreSelf()
+        local ch = player.Character
+        local root = ch and ch:FindFirstChild("HumanoidRootPart")
+        local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+        if saved then
+            if saved.collide then
+                for part, was in pairs(saved.collide) do
+                    if part and part.Parent then part.CanCollide = was end
+                end
+            end
+            Workspace.FallenPartsDestroyHeight = saved.destroyHeight or Workspace.FallenPartsDestroyHeight
+        end
+        if root then
+            cleanupBodyMovers(root)
+            root.AssemblyLinearVelocity = Vector3.zero
+            root.AssemblyAngularVelocity = Vector3.zero
+            -- restore to wherever we were standing BEFORE fling started: guaranteed not overlapping
+            -- anything, which is what actually fixes "it throws me when I stop" (the previous version
+            -- tried to step away from the target instead; restoring the pre-fling spot is more robust)
+            if saved and saved.cframe then root.CFrame = saved.cframe end
+        end
+        if hum then
+            hum.PlatformStand = false
+            pcall(function() hum:ChangeState(Enum.HumanoidStateType.GettingUp) end)
+            if saved and saved.walkSpeed then hum.WalkSpeed = saved.walkSpeed end
+        end
+        saved = nil
+    end
+
     function Fling.start()
         tok += 1
         local my = tok
         FlingConfig.Enabled = true
+        local ang = 0
+
+        local ch = player.Character
+        local root = ch and ch:FindFirstChild("HumanoidRootPart")
+        local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+        saved = {destroyHeight = Workspace.FallenPartsDestroyHeight}
+        if root then
+            saved.cframe = root.CFrame
+            saved.collide = {}
+            for _, part in ipairs(ch:GetDescendants()) do
+                if part:IsA("BasePart") then
+                    saved.collide[part] = part.CanCollide
+                    -- keep only the root/torso solid so our other limbs don't snag on the target
+                    part.CanCollide = (part.Name == "HumanoidRootPart" or part.Name == "Torso" or part.Name == "UpperTorso")
+                end
+            end
+        end
+        if hum then saved.walkSpeed = hum.WalkSpeed end
+        -- guards against our own character being destroyed by the extreme, repeated physics overlap;
+        -- restored in restoreSelf(). NaN never compares true against any number, so the height check
+        -- that would normally delete fallen parts never fires while this is in effect.
+        Workspace.FallenPartsDestroyHeight = 0 / 0
+
         task.spawn(function()
             while FlingConfig.Enabled and tok == my and not unloaded do
-                local ch = player.Character
-                local root = ch and ch:FindFirstChild("HumanoidRootPart")
-                local hum = ch and ch:FindFirstChildOfClass("Humanoid")
-                if root and hum and hum.Health > 0 then
-                    local tgt = pickTarget(root)
-                    local tRoot = tgt and Ent[tgt] and Ent[tgt].root
-                    if tRoot then
-                        local dir = tRoot.Position - root.Position
-                        if dir.Magnitude > 0.2 then root.CFrame = CFrame.new(tRoot.Position - dir.Unit * 1.3) end
-                        root.AssemblyLinearVelocity = Vector3.new(1, 0.85, 1) * FlingConfig.Power * 8
-                        if FlingConfig.Spin then root.AssemblyAngularVelocity = Vector3.new(0, 450, 0) end
+                local dt = RunService.Heartbeat:Wait()
+                local ch2 = player.Character
+                local root2 = ch2 and ch2:FindFirstChild("HumanoidRootPart")
+                local hum2 = ch2 and ch2:FindFirstChildOfClass("Humanoid")
+                if root2 and hum2 and hum2.Health > 0 then
+                    local tgt = pickTarget(root2)
+                    local e = tgt and Ent[tgt]
+                    local tRoot = e and e.root
+                    if tRoot and tRoot.Parent then
+                        hum2.PlatformStand = true
+                        ang = (ang + FlingConfig.Power * dt * 0.35) % (2 * math.pi)
+                        -- lead the target's own current velocity so a moving target is still tracked,
+                        -- then snap back INTO their hitbox every single frame with a small orbiting
+                        -- wobble instead of only once, so Roblox never gets to settle the overlap
+                        local lead = tRoot.AssemblyLinearVelocity * 0.08
+                        local wobble = Vector3.new(math.sin(ang) * 0.9, 0.15, math.cos(ang) * 0.9)
+                        root2.CFrame = CFrame.new(tRoot.Position + lead + wobble) * CFrame.Angles(ang * 3, ang * 4, ang * 2)
+                        local outDir = Vector3.new(math.sin(ang), 1.1, math.cos(ang))
+                        if FlingConfig.Spin then
+                            -- a real constraint, enforced by the physics solver every physics step (not
+                            -- just whenever our Heartbeat happens to run), for a steadier spin than
+                            -- re-setting AssemblyAngularVelocity by hand every frame
+                            if not spinConstraint or not spinConstraint.Parent then
+                                spinConstraint = Instance.new("BodyAngularVelocity")
+                                spinConstraint.Name = "YBI_FlingSpin"
+                                spinConstraint.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
+                                spinConstraint.P = math.huge
+                                spinConstraint.Parent = root2
+                            end
+                            spinConstraint.AngularVelocity = Vector3.new(FlingConfig.Power * 7, FlingConfig.Power * 7, FlingConfig.Power * 7)
+                            root2.AssemblyLinearVelocity = Vector3.zero
+                        else
+                            cleanupBodyMovers(root2)
+                            root2.AssemblyLinearVelocity = outDir * FlingConfig.Power * 22
+                        end
+
+                        -- auto-stop once the target's OWN observed velocity or a big height drop suggests
+                        -- a launch happened. This reflects what OUR client sees, same caveat as above: it
+                        -- is not proof their real, server-side position actually moved.
+                        if FlingConfig.AutoStop then
+                            local tSpeed = tRoot.AssemblyLinearVelocity.Magnitude
+                            if tSpeed > 180 or tRoot.Position.Y < -200 then
+                                task.defer(function() if FlingConfig.Enabled then Fling.stop() end end)
+                            end
+                        end
+                    else
+                        hum2.PlatformStand = false
+                        cleanupBodyMovers(root2)
+                        root2.AssemblyLinearVelocity = Vector3.zero
+                        root2.AssemblyAngularVelocity = Vector3.zero
                     end
                 end
-                RunService.Heartbeat:Wait()
             end
         end)
     end
+
     function Fling.stop()
         tok += 1
         FlingConfig.Enabled = false
-        local ch = player.Character
-        local root = ch and ch:FindFirstChild("HumanoidRootPart")
-        if root then root.AssemblyLinearVelocity = Vector3.zero root.AssemblyAngularVelocity = Vector3.zero end
+        restoreSelf()
     end
+
     local onceTok = 0
     function Fling.once(mode, seconds)
         local found = false
@@ -1853,7 +2067,6 @@ do
     end
 end
 
--- ===== tabs =====
 local unload
 local farmInfo, routeInfo, recInfo, scanInfo
 local statUser, statInj, statGame, statLive
@@ -1865,7 +2078,6 @@ do
         UI.toast(msg)
     end
 
-    -- Main
     local mc = UI.newCategory("Main", "home", "User, injector and session")
     local ms = mc:SubTab("Status")
     ms:Section("User")
@@ -1897,18 +2109,35 @@ do
         end
     end)
     farmInfo = fm:Info("…")
+    fm:Section("Speed")
+    local dwellCtl, chestCtl, betweenCtl, glideCtl
+    fm:Cycle("Speed profile", "gauge", {"Safe", "Normal", "Fast", "Turbo"}, FarmConfig.Speed, function(v)
+        FarmConfig.Speed = v
+        applySpeedProfile(v, true)
+        if dwellCtl then dwellCtl.Set(FarmConfig.StageDwell, true) end
+        if chestCtl then chestCtl.Set(FarmConfig.ChestHold, true) end
+        if betweenCtl then betweenCtl.Set(FarmConfig.BetweenRuns, true) end
+        if glideCtl then glideCtl.Set(FarmConfig.GlideSpeed, true) end
+        UI.toast("Speed profile: " .. v)
+    end)
+    fm:Toggle("Auto-Tune (adapts stage timing, exits chest hold early on gold change)", "activity", FarmConfig.AutoTune, function(v)
+        FarmConfig.AutoTune = v
+        Auto.dwell = FarmConfig.StageDwell
+    end)
     fm:Section("Movement")
     fm:Cycle("Movement method", "move", {"Teleport", "Glide"}, FarmConfig.Move, function(v) FarmConfig.Move = v end)
-    fm:Slider("Glide speed (uncalibrated)", "gauge", 40, 400, FarmConfig.GlideSpeed, 0, " st/s", function(v) FarmConfig.GlideSpeed = v end)
-    fm:Slider("Stage dwell time", "timer", 0.5, 6, FarmConfig.StageDwell, 1, " s", function(v) FarmConfig.StageDwell = v end)
-    fm:Slider("Chest hold time", "lock", 5, 120, FarmConfig.ChestHold, 0, " s", function(v) FarmConfig.ChestHold = v end)
-    fm:Slider("Pause between runs", "timer", 1, 30, FarmConfig.BetweenRuns, 0, " s", function(v) FarmConfig.BetweenRuns = v end)
+    glideCtl = fm:Slider("Glide speed (uncalibrated)", "gauge", 40, 500, FarmConfig.GlideSpeed, 0, " st/s", function(v) FarmConfig.GlideSpeed = v end)
+    dwellCtl = fm:Slider("Stage dwell time (ceiling; AutoTune adapts below it)", "timer", 0.2, 6, FarmConfig.StageDwell, 2, " s", function(v) FarmConfig.StageDwell = v Auto.dwell = v end)
+    chestCtl = fm:Slider("Chest hold time (ceiling; exits early on gold change)", "lock", 2, 60, FarmConfig.ChestHold, 1, " s", function(v) FarmConfig.ChestHold = v end)
+    betweenCtl = fm:Slider("Pause between runs", "timer", 0.2, 15, FarmConfig.BetweenRuns, 2, " s", function(v) FarmConfig.BetweenRuns = v end)
     fm:Section("Respawn & behavior")
     fm:Slider("Respawn wait after chest", "refresh", 5, 60, FarmConfig.RespawnWait, 0, " s", function(v) FarmConfig.RespawnWait = v end)
     fm:Toggle("Force reset if the game doesn't respawn you", "power", FarmConfig.ForceReset, function(v) FarmConfig.ForceReset = v end)
     fm:Slider("Wait randomization (jitter)", "dices", 0, 50, FarmConfig.Jitter * 100, 0, "%", function(v) FarmConfig.Jitter = v / 100 end)
     fm:Toggle("Noclip during run", "ghost", FarmConfig.Noclip, function(v) FarmConfig.Noclip = v end)
     fm:Toggle("Anti-AFK", "person", FarmConfig.AntiAfk, function(v) Farm.setAntiAfk(v) end)
+    fm:Section("About speed")
+    fm:Info("The loop now runs on Heartbeat instead of task.wait() polling, respawn detection is event-driven (CharacterAdded) instead of checking every 0.25s, and the chest hold exits the moment the gold value changes. AutoTune narrows the stage dwell after a successful run and widens it again after a failed one, clamped to the chosen Speed profile. None of this is measured on the real game build — if runs start failing, pick a safer Speed profile or turn AutoTune off.")
 
     local rt = fc:SubTab("Route")
     rt:Section("Route source")
@@ -1956,7 +2185,6 @@ do
     end)
     scanInfo = sc:Info("…")
 
-    -- Fling
     local flC = UI.newCategory("Fling", "bomb", "Physics fling (not BABFT-specific)")
     local flt = flC:SubTab("Fling")
     flt:Section("Target")
@@ -1968,7 +2196,8 @@ do
         if v then Fling.start() else Fling.stop() end
     end)
     flt:Slider("Power", "flame", 20, 250, FlingConfig.Power, 0, "", function(v) FlingConfig.Power = v end)
-    flt:Toggle("Spin while flinging", "tornado", FlingConfig.Spin, function(v) FlingConfig.Spin = v end)
+    flt:Cycle("Mode", "tornado", {"Push", "Spin"}, FlingConfig.Spin and "Spin" or "Push", function(v) FlingConfig.Spin = (v == "Spin") end)
+    flt:Toggle("Auto-stop when a launch is detected", "activity", FlingConfig.AutoStop, function(v) FlingConfig.AutoStop = v end)
     flt:Section("Quick actions")
     flt:Button("Fling nearest once (3s)", "bomb", "", function()
         local ok, err = Fling.once("Nearest", 3)
@@ -1979,7 +2208,7 @@ do
         UI.toast(ok and "Flinging target for 3s" or err)
     end)
     flt:Section("About")
-    flt:Info("This is the common public fling pattern — teleport your character into the target's hitbox with an extreme velocity so Roblox's own physics resolution launches one or both characters. It is not tied to a specific GitHub repo, is not BABFT-specific, and does not read or write any game remote.")
+    flt:Info("Push mode launches outward on a rotating heading; Spin mode drives a real angular-velocity constraint for a steadier spin, enforced by the physics engine every step instead of being re-set by hand each frame. Both re-snap into the target's hitbox every frame (with a velocity-lead so a moving target is still tracked) while your own limb collision is reduced to just root/torso, so you don't snag on them. <b>Honest limitation:</b> Roblox only gives your client physics authority over your own character, not other players'. Overlapping yourself with someone else mostly gets resolved on YOUR side, so this is expected to throw you more reliably than it throws them — I can't make a client script genuinely move another player's real, server-replicated position. Auto-stop watches the target's own observed velocity/height and turns fling off once it looks like a launch happened, but that reflects what YOUR client sees, not proof of their real position. Stopping restores you to exactly where you stood before fling started, so it shouldn't launch you anymore either.")
 
     -- Settings
     local setC = UI.newCategory("Settings", "settings", "Theme, animations and window")
@@ -2000,22 +2229,10 @@ do
     lk:Cycle("Columns", "layers", {"2 columns", "1 column"}, UI.columns == 2 and "2 columns" or "1 column", function(v) UI.setColumns(v == "2 columns" and 2 or 1) end)
     lk:Slider("Menu scale", "maximize", 0.6, 1.3, 1, 2, "x", function(v) userScale = v refreshScale() end)
     local ic = setC:SubTab("Icons")
-    ic:Section("Logo")
-    ic:Input("Logo (rbxassetid, digits)", "image", "e.g. 1234567890", USER.logo or "", function(t)
-        USER.logo = digitsOf(t) or ""
-        UI.setLogo(USER.logo)
-        UI.saveSettings()
-        UI.toast(USER.logo ~= "" and "Applying logo…" or "Logo reset")
-    end)
-    ic:Button("Reset logo", "refresh", "", function()
-        USER.logo = ""
-        UI.setLogo("")
-        UI.saveSettings()
-    end)
     ic:Section("Icon mode")
     ic:Cycle("Icons", "toggle", {"Assets", "Symbols"}, "Assets", function(v)
         UI.setIconMode(v)
-        UI.toast(v == "Assets" and "Icons: rbxassetid" or "Icons: symbols")
+        UI.toast(v == "Assets" and "Icons: rbxassetid (some may show as squares, see Help below)" or "Icons: symbols")
     end)
     ic:Section("Custom icons by name")
     local pendingName = ""
@@ -2036,7 +2253,7 @@ do
         UI.toast("Custom icons reset")
     end)
     ic:Section("Help")
-    ic:Info("Use the ID of an <b>Image</b> asset (not a Decal) that your account can access; uploaded images go through moderation. If an image fails to load within a few seconds, the default icon/symbol is shown.\nAvailable names: " .. table.concat(UI.iconNames(), ", "))
+    ic:Info("<b>Assets</b> (default) uses a public Lucide icon pack (rbxassetid) — it's a few years old, and Roblox can remove individual uploaded assets over time (moderation, deleted accounts); I have no way to check each one's current status from outside the game. The script checks each asset's real load status (not just a timeout) and automatically falls back to the <b>Symbols</b> character for any icon that actually fails to load. Switch to Symbols entirely if you'd rather skip asset loading altogether.\nAvailable names: " .. table.concat(UI.iconNames(), ", "))
     local wn = setC:SubTab("Window")
     wn:Section("Window controls")
     wn:Button("Reset size and position", "refresh", "", function()
@@ -2051,7 +2268,6 @@ do
     pv:Toggle("Hide Roblox name and avatar", "eyeoff", false, UI.setNickHidden)
 end
 
--- ===== выгрузка =====
 unload = function()
     if unloaded then return end
     unloaded = true
@@ -2064,11 +2280,9 @@ ENV.__YBI_HUB_UNLOAD = unload
 
 UI.dotMin.Activated:Connect(function() setOpen(false) end)
 UI.dotClose.Activated:Connect(unload)
-UI.setLogo(USER.logo)
 Snow.setDensity(1)
 UI.selectCategory("Main")
 
--- ===== главный цикл интерфейса (лёгкий) =====
 local elapsed, accUI, accFps, accScale, accInfo, accStat, frames, lowFps = 0, 0, 0, 0, 0, 0, 0, 0
 local lastStat = {}
 local lastFarmTxt, lastRecTxt, lastScanTxt, lastRecList = "", "", "", ""
@@ -2083,6 +2297,7 @@ track(RunService.Heartbeat:Connect(function(dt)
         if isOpen and Anim.full then
             borderGrad.Rotation = (borderGrad.Rotation + 60 * step) % 360
             pillGrad.Rotation = (pillGrad.Rotation + 100 * step) % 360
+            UI.wordmarkGrad.Rotation = (UI.wordmarkGrad.Rotation + 40 * step) % 360
             Snow.step(step, elapsed)
         end
     end
@@ -2131,7 +2346,6 @@ track(RunService.Heartbeat:Connect(function(dt)
     end
 end))
 
--- первое открытие: окно «вылетает» из кнопки
 main.Visible = false
 setOpen(true)
-UI.toast("YBI HUB loaded • RightShift toggles the menu")
+UI.toast("YBI HUB loaded • RightShift toggles the menu") 
